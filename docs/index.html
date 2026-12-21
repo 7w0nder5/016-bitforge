@@ -1,0 +1,1685 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-oBgNZjMn9Mm9rYlovLi15BVzpAiILXxcRORv7FWAsJk='; base-uri 'none'; form-action 'none'">
+<title>BitForge · 016 | SAR ADC Lab</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#17263e;--muted:#59687f;--line:#dbe2eb;--blue:#164ddb;--deep:#101f36;--orange:#bf461e;--soft:#eff4ff;--mono:Consolas,"SFMono-Regular",monospace}
+body{margin:0;background:#f2f5f9;color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cbd5e2;border-radius:7px;padding:7px 11px;min-width:0}
+button,select,summary,input[type=range]{cursor:pointer}
+button{font-size:13px;font-weight:600;line-height:1.45}
+button:hover{background:var(--soft);border-color:#90adff;color:var(--blue)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #558bfa;outline-offset:2px}
+button.primary,button.active{background:var(--blue);color:white;border-color:var(--blue)}
+button.link{background:none;border:0;color:var(--blue);padding:4px}
+h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.7px;line-height:1.22}
+h2{font-size:17px;line-height:1.4;letter-spacing:-.2px}
+h3{font-size:14px}
+small,.muted,.note,footer{color:var(--muted);font-size:12px}
+small{display:block}
+strong,b{font-weight:650}
+header{background:white;border-bottom:1px solid var(--line)}
+.width,main,footer{max-width:1540px;margin:auto;padding:0 clamp(12px,3vw,48px)}
+.width,.row,.actions,.switch,.legend,.line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.width,.row,.line{justify-content:space-between}
+.width{padding-block:17px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand svg{width:43px}
+.brand small,.eyebrow{font:600 11px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
+.brand small{letter-spacing:1px}
+main{padding-top:21px}
+.frame{display:grid;grid-template-columns:254px minmax(0,1fr);gap:20px;align-items:start}
+aside,.panel,#metrics{border-radius:13px;background:white;border:1px solid var(--line);box-shadow:0 2px 4px #132a5403;min-width:0}
+aside{padding:17px}
+aside section+section{margin-top:17px;border-top:1px solid var(--line);padding-top:16px}
+aside h3,aside .row{margin-bottom:10px}
+aside label{font-size:13px}
+aside label+label{margin-top:9px}
+aside input,aside select{width:100%;padding:6px 7px;font-size:13px}
+aside input{width:90px;text-align:right;font-family:var(--mono)}
+aside .wide{margin-bottom:12px}
+aside select{margin-top:6px}
+.line{flex-wrap:nowrap}
+input[type=range]{width:100%;accent-color:var(--blue);padding:0;margin:6px 0;display:block;min-height:18px}
+nav{display:flex;gap:clamp(8px,1.5vw,28px);border-bottom:1px solid #d4ddea;margin-bottom:15px;flex-wrap:wrap}
+nav button,nav button.active{border-radius:0;background:none;color:var(--muted);border:0;border-bottom:3px solid transparent;padding:9px 1px 12px;font-size:14px}
+nav button.active,nav button:hover{color:var(--blue);border-color:var(--blue);background:none}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:15px 0;margin-bottom:15px}
+.metric{padding:0 clamp(11px,1.6vw,26px);min-width:0}
+.metric+.metric{border-left:1px solid var(--line)}
+.metric strong,.num{display:block;font:600 clamp(21px,2vw,30px)/1.3 var(--mono);letter-spacing:-1px;overflow-wrap:anywhere}
+.metric em{font:12px var(--mono);color:var(--muted);margin-left:5px;letter-spacing:0}
+.warn{color:var(--orange)}
+.blue,.eyebrow{color:var(--blue)}
+#view,.stack{display:grid;gap:15px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:15px;min-width:0}
+.die{grid-template-columns:minmax(0, .95fr) minmax(0,1.15fr)}
+.panel{padding:19px;display:flex;flex-direction:column;gap:13px}
+.panel.dark{background:var(--deep);color:#f6faff;border-color:var(--deep)}
+.dark small,.dark .note,.dark .muted{color:#b4c5da}
+.dark .eyebrow{color:#79daee}
+.dark button{background:#203451;color:#dae9ff;border-color:#3f5270}
+.dark button.active,.dark button:hover{background:#d6f7ff;color:#132640;border-color:#d6f7ff}
+.canvas{margin:auto;width:min(100%,352px)}
+canvas{width:100%;display:block;cursor:crosshair;border:1px solid #435c77;padding:5px;border-radius:5px}
+.legend{gap:6px 13px;font:12px var(--mono)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.note{line-height:1.65}
+.callout{padding:12px 14px;background:var(--soft);border-radius:8px;color:#284585;font-size:13px}
+.callout.alert,#alert{background:#fff1e6;color:#943710}
+#alert{padding:12px;border:1px solid #ffd2ab;border-radius:9px;margin-bottom:12px;overflow-wrap:anywhere}
+.bits,.heat{display:grid;gap:4px}
+.bits button{padding:6px 0;font:600 18px var(--mono);color:#364b67;background:#f2f5f9;border:1px solid transparent}
+.bits button.one{background:#dce9ff;color:#1746c4}
+.bits button.active{background:var(--blue);color:white}
+.bits small{font:11px var(--mono);color:inherit;margin-bottom:4px}
+.datagrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.datagrid b{font:600 17px var(--mono);overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:355px}
+table{width:100%;border-collapse:collapse;font:13px/1.4 var(--mono);text-align:right;white-space:nowrap}
+td,th{padding:8px 9px;border-bottom:1px solid #e8edf3}
+th{font:600 12px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;background:#f4f7fb;color:#435471;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+tr.selected{color:var(--blue);background:var(--soft)}
+.chart{display:block;width:100%;overflow:visible}
+.chart text{font:12px var(--mono);fill:#62738b}
+.chart[data-chart]{cursor:crosshair}
+.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.controls label{flex:1;min-width:115px;font-size:12px;color:var(--muted)}
+.controls input,.controls select{display:block;width:100%;margin-top:4px;padding:7px;color:var(--ink);font-size:14px}
+.controls input{font-family:var(--mono)}
+.heat{gap:3px;max-width:500px}
+.heat button,.heat span{font:12px var(--mono);padding:0;display:grid;place-items:center;border:0;border-radius:4px;aspect-ratio:1;color:#102d54}
+.heat button.selected{outline:3px solid #0c1c38;outline-offset:-3px}
+.heat button:hover{outline:2px solid var(--blue)}
+.bar{height:9px;border-radius:3px;background:#e3eaf4;overflow:hidden;margin-top:4px}
+.bar div{height:100%;border-radius:3px;background:#2061dd}
+summary{font-size:13px;font-weight:600}
+details[open] summary{margin-bottom:12px}
+details .line input{width:91px;text-align:right}
+footer{padding-block:20px}
+code{font-family:var(--mono)}
+@media(max-width:1150px){.frame{grid-template-columns:224px minmax(0,1fr);gap:14px}.panel,aside{padding:14px}.width,main,footer{padding-inline:16px}.die{grid-template-columns:1fr 1.15fr}nav{gap:8px 14px}nav button{font-size:13px}.metric strong{font-size:21px}}
+@media(max-width:970px){.duo{grid-template-columns:minmax(0,1fr)}.canvas{width:min(100%,310px)}}
+@media(max-width:760px){.frame{display:flex;flex-direction:column}.frame>*{width:100%}aside .settings{display:none}aside.open .settings{display:block}aside .wide{margin-bottom:0}aside.open .wide{margin-bottom:10px}.width{padding-block:12px}.width,main,footer{padding-inline:10px}main{padding-top:10px}nav{gap:4px 13px;margin-bottom:10px}nav button{padding:6px 0}#metrics{grid-template-columns:1fr 1fr;gap:10px 0;margin-bottom:10px}.metric:nth-child(3){border:0}.metric strong{font-size:20px}.panel{padding:13px}#view,.duo{gap:10px}.chart text{font-size:13px}.bits{gap:2px}.bits button{font-size:14px}.bits small{font-size:9px}.heat button,.heat span{font-size:10px}.actions,.switch{gap:5px}.actions button,button{padding:6px 8px}.num{font-size:21px}}
+@media(min-width:761px){#fold{display:none}}
+@media(max-width:380px){.heat button,.heat span{font-size:9px}.panel{padding:10px}.chart text{font-size:13px}}
+</style>
+</head>
+<body>
+<header></header>
+<main>
+  <div id="alert" role="alert" hidden></div>
+  <div class="frame">
+    <aside></aside>
+    <section id="bench">
+      <nav></nav>
+      <div id="metrics"></div>
+      <div id="view"></div>
+    </section>
+  </div>
+</main>
+<footer></footer>
+<input type="file" id="file" hidden>
+<script>'use strict'
+const module0=(()=>{
+// Voltages expressed in ideal LSB. Capacitors ordered MSB first in unit C.
+function check(ok, message) {
+  if (!ok) throw new RangeError(message)
+}
+
+function rng(seed) {
+  check(Number.isInteger(seed) && seed >= 0 && seed < 4294967296, 'Invalid 32-bit seed')
+  let state = seed
+  const uniform = () => {
+    state = (state + 0x9e3779b9) >>> 0
+    let x = state
+    x = Math.imul(x ^ (x >>> 16), 0x21f0aaad)
+    x = Math.imul(x ^ (x >>> 15), 0x735a2d97)
+    return (((x ^ (x >>> 15)) >>> 0) + 0.5) / 4294967296
+  }
+  const normal = () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform())
+  return { uniform, normal }
+}
+
+function ideal(bits) {
+  check(Number.isInteger(bits) && bits >= 3 && bits <= 14, 'Resolution must be 3–14 bits')
+  return { caps: Array.from({length:bits}, (_,i) => 2 ** (bits-1-i)), dummy:1, offset:0, memory:0 }
+}
+
+function compile(design) {
+  check(design && Array.isArray(design.caps), 'Expected a capacitor array')
+  const {caps, dummy, offset, memory} = design
+  const bits = caps.length
+  const nominal = ideal(bits)
+  check(Object.keys(design).every(k => Object.hasOwn(nominal,k)), 'Unknown design field')
+  const size = 2 ** bits
+  const valid = x => Number.isFinite(x) && x >= 0.01 && x <= size * 2
+  check([...caps,dummy].every(valid), 'Capacitance outside limits')
+  check(Number.isFinite(offset) && Math.abs(offset) <= size, 'Invalid comparator offset')
+  check(Number.isFinite(memory) && memory >= 0 && memory < 1, 'Invalid settling fraction')
+  const total = caps.reduce((a,b) => a+b, dummy)
+  const weights = caps.map(c => size * c / total)
+  return {bits,size,total,weights,offset,memory}
+}
+
+// First-order settling: a trial starts at the preceding settled DAC voltage.
+// Initial DAC voltage is zero on every conversion. Offset adds to threshold.
+function convert(adc, input, trace = null, noise = null) {
+  check(Number.isFinite(input), 'Input must be finite')
+  let code = 0, target = 0, dac = 0
+  for (let i=0; i<adc.bits; i++) {
+    const trial = target + adc.weights[i]
+    dac = trial + adc.memory * (dac - trial)
+    const threshold = dac + adc.offset + (noise ? noise() : 0)
+    const keep = input >= threshold
+    code = 2 * code + Number(keep)
+    if (keep) target = trial
+    if (trace) trace.push({bit:adc.bits-1-i,trial,dac,threshold,keep,code})
+  }
+  return code
+}
+
+// Intersect each branch with its inherited feasible interval. An unreachable
+// subtree has coincident edges, even for a nonmonotone raw CDAC.
+function transfer(adc) {
+  const {size,weights,offset,memory} = adc
+  const edges = new Float64Array(size+1)
+  edges[size] = size
+  function visit(lo,hi,depth,target,last) {
+    const mid = (lo+hi) >> 1
+    const trial = target + weights[depth]
+    const dac = trial + memory * (last-trial)
+    edges[mid] = Math.min(edges[hi], Math.max(edges[lo], dac+offset))
+    if (hi-lo > 2) {
+      visit(lo,mid,depth+1,target,dac)
+      visit(mid,hi,depth+1,trial,dac)
+    }
+  }
+  visit(0,size,0,0,0)
+  return characterize(edges)
+}
+
+function characterize(edges) {
+  const size = edges.length-1
+  check(edges[0] === 0 && edges[size] === size, 'Expected full input span')
+  const dnl = new Float64Array(size), inl = new Float64Array(size+1)
+  const centers = new Float64Array(size)
+  let missing = 0, peakDnl = 0, peakInl = 0, raw = 0, corrected = 0
+  for (let k=0; k<size; k++) {
+    const w = edges[k+1] - edges[k]
+    check(w >= 0, 'Unordered boundaries')
+    if (!w) missing++
+    dnl[k] = w-1
+    inl[k] = edges[k]-k
+    centers[k] = (edges[k]+edges[k+1])/2
+    peakDnl = Math.max(peakDnl,Math.abs(dnl[k]))
+    peakInl = Math.max(peakInl,Math.abs(inl[k]))
+    corrected += w*w*w/12
+    raw += w*(centers[k]-k-0.5)**2
+  }
+  return {edges,dnl,inl,centers,missing,peakDnl,peakInl,
+    rawRms:Math.sqrt((raw+corrected)/size), centerRms:Math.sqrt(corrected/size)}
+}
+
+return {check,rng,ideal,compile,convert,transfer,characterize}
+})()
+
+const module1=(()=>{
+const { check, ideal, compile, rng, transfer }=module0
+
+function schema(obj, keys, label) {
+  check(obj && typeof obj === 'object' && !Array.isArray(obj) &&
+    Object.keys(obj).length === keys.length && keys.every(k=>Object.hasOwn(obj,k)), 'Invalid '+label+' fields: '+keys.join(', '))
+}
+
+function bound(x, lo, hi, key, integer=false) {
+  check(Number.isFinite(x) && x>=lo && x<=hi && (!integer || Number.isInteger(x)), key+' outside '+lo+' … '+hi)
+  return x
+}
+
+// Each entry in the mask is the bank index, with B0 then dummy last.
+function mask(bits, layout) {
+  const {caps}=ideal(bits)
+  check(['packed','mirror','woven'].includes(layout), 'Unknown layout')
+  const n=2**bits, cols=2**Math.ceil(bits/2), rows=n/cols
+  const banks=new Uint8Array(n)
+  if (layout==='packed') {
+    let k=0
+    for (const [bank,count] of [...caps,1].entries()) {
+      banks.fill(bank,k,k+count)
+      k+=count
+    }
+  } else {
+    // One site per opposite pair, then the LSB and dummy on opposite sites.
+    // Use bit reversal to interleave the pair indices in the woven layout.
+    let pos=0
+    for (let bank=0;bank<bits;bank++) {
+      for (let j=0;j<Math.max(1,caps[bank]/2);j++) {
+        let a=pos++
+        if (layout==='woven') {
+          let x=a
+          a=0
+          for (let i=1;i<bits;i++,x>>=1) a=a*2+(x&1)
+        }
+        banks[a]=bank
+        banks[n-1-a]=bank===bits-1 ? bits : bank
+      }
+    }
+  }
+  return {banks,cols,rows}
+}
+
+function fabricate(p) {
+  schema(p,['bits','layout','sigma','slope','bow','seed','trim','offset','memory'],'die')
+  const {bits,layout,sigma,slope,bow,seed,trim,offset,memory}=p
+  const {banks,cols,rows}=mask(bits,layout)
+  bound(sigma,0,8,'σ (%)')
+  bound(slope,-10,10,'gradient (%)')
+  bound(bow,-10,10,'curvature (%)')
+  check(Array.isArray(trim) && trim.length===bits, 'One trim per bit required')
+  const source=rng(seed)
+  const units=new Float64Array(banks.length)
+  const sums=Array(bits+1).fill(0)
+  for (let k=0;k<banks.length;k++) {
+    const y=2*(Math.floor(k/cols)+.5)/rows-1
+    const x=2*((k%cols)+.5)/cols-1
+    const shape=x*x+y*y-(2-1/rows**2-1/cols**2)/3
+    const c=1+(sigma*source.normal()+slope*y+bow*shape)/100
+    check(c>0,'Nonpositive cell')
+    units[k]=c
+    sums[banks[k]]+=c
+  }
+  const dummy=sums.pop()
+  const caps=sums.map((c,i)=>c+bound(trim[i],-16,16,'Trim'))
+  const design={caps,dummy,offset,memory}
+  return {design,adc:compile(design),banks,cols,rows,units,sums}
+}
+
+function stats(t) {
+  const {missing,peakDnl,peakInl,rawRms,centerRms}=t
+  return {missing,peakDnl,peakInl,rawRms,centerRms}
+}
+
+function score(t) {
+  return Math.max(t.peakDnl,t.peakInl)
+}
+
+// Enumerate two high-bit trim banks. Primary priority is the number of
+// unreachable codes, then minimax absolute nonlinearity, then trim effort.
+function tune(p, step=.5, radius=4) {
+  bound(step,.01,2,'Trim step')
+  bound(radius,1,8,'Trim radius',true)
+  const {design,sums}=fabricate(p)
+  const grid=[]
+  let best=null, base=null
+  for (let a=-radius;a<=radius;a++) for (let b=-radius;b<=radius;b++) {
+    const trim=p.trim.slice()
+    trim[0]=a*step
+    trim[1]=b*step
+    const caps=design.caps.slice()
+    caps[0]=sums[0]+trim[0]
+    caps[1]=sums[1]+trim[1]
+    if (caps[0]<.01 || caps[1]<.01 || caps[0]>2**(p.bits+1) || caps[1]>2**(p.bits+1)) {
+      grid.push({a,b,valid:false})
+      continue
+    }
+    const t=transfer(compile({...design,caps}))
+    const cell={a,b,valid:true,trim,...stats(t),score:score(t)}
+    grid.push(cell)
+    if (!a && !b) base=cell
+    if (!best || cell.missing<best.missing || (cell.missing===best.missing &&
+      (cell.score<best.score || (cell.score===best.score && Math.abs(a)+Math.abs(b)<Math.abs(best.a)+Math.abs(best.b))))) best=cell
+  }
+  return {step,radius,grid,base,best}
+}
+
+return {schema,bound,mask,fabricate,stats,score,tune}
+})()
+
+const module2=(()=>{
+const { check, convert, rng }=module0
+
+const windows = Object.freeze({
+  rectangular: {bins:0, value:() => 1},
+  hann: {bins:2, value:(i,n) => .5-.5*Math.cos(2*Math.PI*i/n)},
+  blackmanHarris92: {bins:4, value:(i,n) => .35875-.48829*Math.cos(2*Math.PI*i/n)+.14128*Math.cos(4*Math.PI*i/n)-.01168*Math.cos(6*Math.PI*i/n)}
+})
+
+const finite = (x, name) => check(Number.isFinite(x), name+' must be finite')
+const positive = (x, name) => {
+  finite(x,name)
+  check(x>0,name+' must be positive')
+}
+const powerOfTwo = n => Number.isSafeInteger(n) && n>=64 && n<=65536 && (n&(n-1))===0
+const db = ratio => ratio>0 ? 10*Math.log10(ratio) : ratio===0 ? -Infinity : NaN
+
+const windowNames = Object.freeze(Object.keys(windows))
+
+function fftReal(values) {
+  check(values && powerOfTwo(values.length), 'FFT length must be a power of two from 64 to 65,536')
+  const n=values.length, re=new Float64Array(n), im=new Float64Array(n)
+  for (let i=0;i<n;i++) {
+    finite(values[i],'FFT sample')
+    re[i]=values[i]
+  }
+  for (let i=1,j=0;i<n;i++) {
+    let bit=n>>1
+    for (;j&bit;bit>>=1) j^=bit
+    j^=bit
+    if (i<j) [re[i],re[j]]=[re[j],re[i]]
+  }
+  for (let size=2;size<=n;size*=2) {
+    const half=size/2, angle=-2*Math.PI/size
+    for (let start=0;start<n;start+=size) for (let j=0;j<half;j++) {
+      const c=Math.cos(angle*j),s=Math.sin(angle*j),k=start+j,l=k+half
+      const tr=c*re[l]-s*im[l],ti=s*re[l]+c*im[l]
+      re[l]=re[k]-tr
+      im[l]=im[k]-ti
+      re[k]+=tr
+      im[k]+=ti
+    }
+  }
+  return {re,im}
+}
+
+function simulateCodes(adc, options) {
+  check(adc && Number.isInteger(adc.bits) && Number.isInteger(adc.size), 'Expected a compiled ADC')
+  check(options && typeof options==='object', 'Expected simulation options')
+  const allowed=['length','sampleRate','toneFrequency','amplitude','common','phase','jitterRms','comparatorNoiseRms','seed']
+  check(Object.keys(options).every(k=>allowed.includes(k)), 'Unknown simulation option')
+  const {length,sampleRate,toneFrequency,amplitude,common=adc.size/2,phase=0,jitterRms=0,comparatorNoiseRms=0,seed=16001}=options
+  check(powerOfTwo(length), 'Length must be a power of two from 64 to 65,536')
+  positive(sampleRate,'Sample rate')
+  positive(toneFrequency,'Tone frequency')
+  check(toneFrequency<sampleRate/2,'Tone frequency must be below Nyquist')
+  positive(amplitude,'Amplitude')
+  finite(common,'Common level')
+  finite(phase,'Phase')
+  finite(jitterRms,'Jitter RMS')
+  finite(comparatorNoiseRms,'Comparator-noise RMS')
+  check(jitterRms>=0,'Jitter RMS must be nonnegative')
+  check(comparatorNoiseRms>=0,'Comparator-noise RMS must be nonnegative')
+  check(common-amplitude>=0 && common+amplitude<=adc.size,'Nominal sine must remain in the ADC input span')
+  const random=rng(seed),codes=new Uint16Array(length),input=new Float64Array(length),sampleTimes=new Float64Array(length)
+  let clippedLow=0,clippedHigh=0
+  for (let i=0;i<length;i++) {
+    const t=i/sampleRate+(jitterRms ? random.normal()*jitterRms : 0)
+    const v=common+amplitude*Math.sin(2*Math.PI*toneFrequency*t+phase)
+    sampleTimes[i]=t
+    input[i]=v
+    if (v<0) clippedLow++
+    if (v>adc.size) clippedHigh++
+    codes[i]=convert(adc,v,null,comparatorNoiseRms ? ()=>random.normal()*comparatorNoiseRms : null)
+  }
+  return {codes,input,sampleTimes,clippedLow,clippedHigh,length,sampleRate,toneFrequency,amplitude,common,phase,jitterRms,comparatorNoiseRms,seed}
+}
+
+function foldedBin(bin, nyquist) {
+  const period=2*nyquist
+  const wrapped=((bin%period)+period)%period
+  return wrapped>nyquist ? period-wrapped : wrapped
+}
+
+function markBand(mask, center, radius) {
+  const first=Math.max(1,Math.round(center)-radius),last=Math.min(mask.length-1,Math.round(center)+radius)
+  for (let k=first;k<=last;k++) mask[k]=1
+}
+
+function analyzeCodes(codes, options) {
+  check(codes && powerOfTwo(codes.length), 'Code count must be a power of two from 64 to 65,536')
+  check(options && typeof options==='object', 'Expected analysis options')
+  const allowed=['sampleRate','toneFrequency','centers','window','harmonics','mainLobeBins']
+  check(Object.keys(options).every(k=>allowed.includes(k)), 'Unknown analysis option')
+  const {sampleRate,toneFrequency,centers,window='hann',harmonics=5,mainLobeBins}=options
+  positive(sampleRate,'Sample rate')
+  positive(toneFrequency,'Tone frequency')
+  check(toneFrequency<sampleRate/2,'Tone frequency must be below Nyquist')
+  check(Object.hasOwn(windows,window),'Unknown window')
+  check(Number.isInteger(harmonics) && harmonics>=2 && harmonics<=20,'Harmonic count must be 2–20')
+  const radius=mainLobeBins===undefined ? windows[window].bins : mainLobeBins
+  check(Number.isInteger(radius) && radius>=0 && radius<=32,'Main-lobe bins must be 0–32')
+  let largest=-1
+  for (const code of codes) {
+    check(Number.isInteger(code) && code>=0,'Codes must be nonnegative integers')
+    largest=Math.max(largest,code)
+  }
+  if (centers!==undefined) {
+    check(centers && Number.isInteger(centers.length) && centers.length>largest,'Center LUT must cover every code')
+    for (const center of centers) finite(center,'Center LUT value')
+  }
+  const n=codes.length,samples=new Float64Array(n),w=new Float64Array(n),frequencyHz=new Float64Array(n/2+1),magnitudeDbc=new Float64Array(n/2+1)
+  const exactFundamentalBin=toneFrequency*n/sampleRate
+  check(exactFundamentalBin>=1 && exactFundamentalBin<=n/2-1,'Tone must be at least one FFT bin from DC and Nyquist')
+  let mean=0,windowSum=0,windowPower=0
+  for (let i=0;i<n;i++) {
+    samples[i]=centers===undefined ? codes[i]+.5 : centers[codes[i]]
+    mean+=samples[i]
+  }
+  mean/=n
+  const makeWindow=windows[window].value
+  for (let i=0;i<n;i++) {
+    const weight=makeWindow(i,n)
+    w[i]=(samples[i]-mean)*weight
+    windowSum+=weight
+    windowPower+=weight*weight
+  }
+  const {re,im}=fftReal(w),nyquist=n/2,power=new Float64Array(nyquist+1)
+  for (let k=0;k<=nyquist;k++) {
+    power[k]=(re[k]*re[k]+im[k]*im[k])*(k===0 || k===nyquist ? 1 : 2)
+    frequencyHz[k]=k*sampleRate/n
+  }
+  const fundamentalMask=new Uint8Array(nyquist+1)
+  markBand(fundamentalMask,exactFundamentalBin,radius)
+  let signalPower=0
+  for (let k=1;k<=nyquist;k++) if (fundamentalMask[k]) signalPower+=power[k]
+  check(signalPower>0,'Capture has no AC power in the specified fundamental band')
+  const harmonicMask=new Uint8Array(nyquist+1)
+  const harmonicBins=[],warnings=[]
+  let harmonicOverlap=false
+  for (let order=2;order<=harmonics;order++) {
+    const center=foldedBin(exactFundamentalBin*order,nyquist)
+    harmonicBins.push(center)
+    if (center>=1) {
+      const probe=new Uint8Array(nyquist+1)
+      markBand(probe,center,radius)
+      for (let k=1;k<=nyquist;k++) if (probe[k] && (fundamentalMask[k] || harmonicMask[k])) harmonicOverlap=true
+      markBand(harmonicMask,center,radius)
+    }
+  }
+  let harmonicPower=0,noisePower=0,spurPower=0,spurBin=1,totalAcPower=0,measuredPeakBin=1
+  for (let k=1;k<=nyquist;k++) {
+    totalAcPower+=power[k]
+    if (power[k]>power[measuredPeakBin]) measuredPeakBin=k
+    if (fundamentalMask[k]) continue
+    if (harmonicMask[k]) harmonicPower+=power[k]
+    else noisePower+=power[k]
+    if (power[k]>spurPower) {
+      spurPower=power[k]
+      spurBin=k
+    }
+  }
+  // Use the same bandwidth for the largest spur as for the carrier.
+  // Skip any shared carrier bins when the peaks are too close to resolve.
+  const spurMask=new Uint8Array(nyquist+1)
+  markBand(spurMask,spurBin,radius)
+  spurPower=0
+  for (let k=1;k<=nyquist;k++) {
+    if (spurMask[k] && !fundamentalMask[k]) spurPower+=power[k]
+  }
+  if (!fundamentalMask[measuredPeakBin]) warnings.push('specified-tone-band-does-not-contain-largest-line')
+  if (harmonicOverlap) warnings.push('harmonic-band-overlap')
+  for (let k=0;k<=nyquist;k++) magnitudeDbc[k]=db(power[k]/signalPower)
+  const coherentGain=windowSum/n,equivalentNoiseBandwidthBins=n*windowPower/(windowSum*windowSum)
+  return {length:n,sampleRate,toneFrequency,binWidthHz:sampleRate/n,exactFundamentalBin,fundamentalBin:Math.round(exactFundamentalBin),harmonicBins,
+    window,mainLobeBins:radius,coherentGain,equivalentNoiseBandwidthBins,mean,frequencyHz,magnitudeDbc,warnings,measuredPeakBin,
+    signalPower,harmonicPower,noisePower,totalAcPower,spurBin,spurPower,spurFrequencyHz:spurBin*sampleRate/n,
+    snrDb:db(signalPower/noisePower),sinadDb:db(signalPower/(noisePower+harmonicPower)),thdDb:db(harmonicPower/signalPower),sfdrDb:db(signalPower/spurPower),
+    enobBits:(db(signalPower/(noisePower+harmonicPower))-1.76)/6.02}
+}
+
+function compareReconstructions(codes, options) {
+  check(options && typeof options==='object','Expected comparison options')
+  check(Object.hasOwn(options,'centers'),'Comparison requires a center LUT')
+  const rawOptions={...options}
+  delete rawOptions.centers
+  return {raw:analyzeCodes(codes,rawOptions),calibrated:analyzeCodes(codes,options)}
+}
+
+return {windowNames,fftReal,simulateCodes,analyzeCodes,compareReconstructions}
+})()
+
+const module3=(()=>{
+const { check, convert, rng, transfer }=module0
+const { schema, bound, fabricate }=module1
+const { windowNames }=module2
+
+const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise']
+
+function preset(id='gradient') {
+  check(presets.includes(id),'Unknown preset')
+  const die={bits:10,layout:'packed',sigma:1.2,slope:.8,bow:0,seed:16,trim:Array(10).fill(0),offset:0,memory:0}
+  const fft={length:4096,sampleRate:1e6,cycles:173,amplitudePct:96,noise:0,jitterPs:0,window:'rectangular'}
+  const test={kind:'uniform',samples:262144,seed:62017,centerPct:50,spanPct:103}
+  if (['curve','woven'].includes(id)) Object.assign(die,{layout:id==='curve'?'mirror':'woven',bow:.6})
+  if (['ideal','slow','sparse','leak','noise'].includes(id)) Object.assign(die,{sigma:0,slope:0})
+  if (id==='slow') die.memory=.004
+  if (id==='sparse') test.samples=4096
+  if (id==='leak') fft.cycles=173.33
+  if (id==='noise') Object.assign(fft,{noise:.5,jitterPs:5000,cycles:1327})
+  return {format:'bitforge.v1',vref:2.048,die,fft,test}
+}
+
+function inspect(p) {
+  schema(p,['format','vref','die','fft','test'],'project')
+  check(p.format==='bitforge.v1','Expected bitforge.v1')
+  bound(p.vref,.01,100,'Reference (V)')
+  const die=fabricate(p.die)
+  const f=p.fft, t=p.test
+  schema(f,['length','sampleRate','cycles','amplitudePct','noise','jitterPs','window'],'FFT')
+  bound(f.length,64,65536,'FFT length',true)
+  check((f.length & (f.length-1))===0,'Expected a power of two')
+  bound(f.sampleRate,1,1e10,'Sample rate (Hz)')
+  bound(f.cycles,1,f.length/2-1,'Record cycles')
+  bound(f.amplitudePct,.01,100,'Amplitude (%)')
+  bound(f.noise,0,100,'Comparator noise')
+  bound(f.jitterPs,0,1e8,'Aperture jitter')
+  check(windowNames.includes(f.window),'Unknown window')
+  schema(t,['kind','samples','seed','centerPct','spanPct'],'density')
+  bound(t.centerPct,0,100,'Sine center (%)')
+  bound(t.spanPct,100,400,'Sine span (%)')
+  check(t.centerPct-t.spanPct/2<0 && t.centerPct+t.spanPct/2>100,'Sine must cross both rails')
+  bound(t.samples,64,4194304,'Samples',true)
+  bound(t.seed,0,4294967295,'Test seed',true)
+  check(['uniform','sine'].includes(t.kind),'Unknown stimulus')
+  return {...die,static:transfer(die.adc)}
+}
+
+// Train only the residual from ideal code-center reconstruction. Each
+// feature is -1 or +1. A small ridge prior stabilizes sparse records.
+function fitBits(bits,codes,volts) {
+  bound(bits,3,14,'Bits',true)
+  const n=bits+1, size=2**bits
+  check(codes.length===volts.length && codes.length>=n,'Insufficient paired measurements')
+  const counts=new Float64Array(size), residual=new Float64Array(size)
+  for (let k=0;k<codes.length;k++) {
+    const c=bound(codes[k],0,size-1,'Code',true)
+    counts[c]++
+    residual[c]+=bound(volts[k],0,size,'Input (LSB)')-c-.5
+  }
+  const features=c=>Array.from({length:n},(_,i)=>!i || (c & (size>>i)) ? 1 : -1)
+  const matrix=Array.from({length:n},()=>new Float64Array(n+1))
+  for (let c=0;c<size;c++) {
+    if (!counts[c]) continue
+    const x=features(c)
+    for (let i=0;i<n;i++) {
+      for (let j=0;j<n;j++) matrix[i][j]+=x[i]*x[j]*counts[c]
+      matrix[i][n]+=x[i]*residual[c]
+    }
+  }
+  for (let i=0;i<n;i++) matrix[i][i]+=1
+  // The ridge term makes every leading principal submatrix positive definite.
+  for (let i=0;i<n;i++) {
+    const divisor=matrix[i][i]
+    for (let k=i;k<=n;k++) matrix[i][k]/=divisor
+    for (let j=0;j<n;j++) {
+      if (i===j) continue
+      const factor=matrix[j][i]
+      for (let k=i;k<=n;k++) matrix[j][k]-=factor*matrix[i][k]
+    }
+  }
+  const coefficients=matrix.map(row=>row[n])
+  const lut=Float64Array.from({length:size},(_,c)=>features(c).reduce((v,x,i)=>v+x*coefficients[i],c+.5))
+  let reversals=0
+  for (let k=1;k<size;k++) if (lut[k]<lut[k-1]) reversals++
+  return {lut,coefficients,reversals}
+}
+
+function train(adc,seed,samples=2048) {
+  bound(samples,16,65536,'Training count',true)
+  const {uniform}=rng(seed)
+  const inputs=Float64Array.from({length:samples},()=>uniform()*adc.size)
+  const codes=Uint16Array.from(inputs,x=>convert(adc,x))
+  return {inputs,codes,...fitBits(adc.bits,codes,inputs)}
+}
+
+function readCsv(text,header,size) {
+  check(typeof text==='string' && text.length<=8*1024*1024,'CSV exceeds 8 MiB')
+  const [first,...rows]=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
+  check(first===header && ['code','code,count','code,inputLsb'].includes(header),'Expected '+header)
+  check(rows.length>0 && rows.length<=65536,'Expected 1–65536 rows')
+  const codes=[],values=[]
+  for (const [i,row] of rows.entries()) {
+    const fields=row.split(',')
+    const msg='CSV line '+(i+2)
+    check(fields.length===(header==='code'?1:2) && /^\d+$/.test(fields[0]),msg)
+    const code=bound(+fields[0],0,size-1,msg,true)
+    codes.push(code)
+    if (header==='code,count') {
+      check(code===i && /^\d+$/.test(fields[1]),msg)
+      values.push(bound(+fields[1],0,4294967295,msg,true))
+    } else if (header==='code,inputLsb') {
+      check(/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(fields[1]),msg)
+      values.push(bound(+fields[1],0,size,msg))
+    }
+  }
+  if (header==='code,count') check(rows.length===size,'Expected all codes in order')
+  return {codes,values}
+}
+
+function csv(keys,columns) {
+  check(columns.length===keys.length && columns.every(c=>c.length===columns[0].length),'Mismatched columns')
+  const lines=[keys.join(',')]
+  for (let k=0;k<columns[0].length;k++) lines.push(columns.map(col=>Number.isFinite(col[k])?col[k]:'').join(','))
+  return lines.join('\n')+'\n'
+}
+
+return {presets,preset,inspect,fitBits,train,readCsv,csv}
+})()
+
+const module4=(()=>{
+const { check, convert, rng, characterize, transfer }=module0
+
+function exactOptions(options, keys) {
+  check(options && typeof options === 'object' && !Array.isArray(options), 'Expected an options object')
+  check(Object.keys(options).every(key => keys.includes(key)), 'Unknown density option')
+}
+
+function integer(value, low, high, name) {
+  check(Number.isSafeInteger(value) && value >= low && value <= high, `Invalid ${name}`)
+}
+
+function finite(value, name) {
+  check(Number.isFinite(value), `Invalid ${name}`)
+}
+
+function noiseSource(random, sigma) {
+  return sigma === 0 ? null : () => sigma * random.normal()
+}
+
+function countCode(adc, input, counts, noise) {
+  const code = convert(adc,input,null,noise)
+  counts[code]++
+}
+
+function simulateUniform(adc, options = {}) {
+  exactOptions(options,['samples','seed','low','high','noiseSigma'])
+  const samples = options.samples ?? 131072
+  const seed = options.seed ?? 16001
+  const low = options.low ?? 0
+  const high = options.high ?? adc.size
+  const noiseSigma = options.noiseSigma ?? 0
+  integer(samples,1,100000000,'sample count')
+  integer(seed,0,4294967295,'seed')
+  finite(low,'lower input limit')
+  finite(high,'upper input limit')
+  finite(noiseSigma,'noise sigma')
+  check(low <= 0 && high >= adc.size && Number.isFinite(high-low), 'Uniform stimulus must cover the converter range')
+  check(noiseSigma >= 0 && noiseSigma <= adc.size, 'Noise sigma outside limits')
+  const random = rng(seed), counts = new Float64Array(adc.size)
+  const noise = noiseSource(random,noiseSigma)
+  for (let i=0;i<samples;i++) countCode(adc,low+(high-low)*random.uniform(),counts,noise)
+  const stimulus={kind:'uniform',low,high}
+  return {...stimulus,counts,samples,seed,noiseSigma,
+    sampling:'independent-random',transferExpected:expectedHistogram(adc,stimulus,samples)}
+}
+
+function simulateSine(adc, options = {}) {
+  exactOptions(options,['samples','center','amplitude','noiseSigma','seed'])
+  const samples = options.samples ?? 131072
+  const center = options.center ?? adc.size/2
+  const amplitude = options.amplitude ?? adc.size*.515
+  const noiseSigma = options.noiseSigma ?? 0
+  const seed = options.seed ?? 16002
+  integer(samples,1,100000000,'sample count')
+  integer(seed,0,4294967295,'seed')
+  finite(center,'sine center')
+  finite(amplitude,'sine amplitude')
+  finite(noiseSigma,'noise sigma')
+  check(amplitude > 0 && amplitude <= adc.size*2, 'Sine amplitude outside limits')
+  check(center-amplitude < 0 && center+amplitude > adc.size, 'Sine stimulus must overdrive both rails')
+  check(noiseSigma >= 0 && noiseSigma <= adc.size, 'Noise sigma outside limits')
+  const random = rng(seed), counts = new Float64Array(adc.size)
+  const noise = noiseSource(random,noiseSigma)
+  for (let i=0;i<samples;i++) {
+    const input=center+amplitude*Math.sin(2*Math.PI*random.uniform())
+    countCode(adc,input,counts,noise)
+  }
+  const stimulus={kind:'sine',center,amplitude}
+  return {...stimulus,counts,samples,noiseSigma,seed,
+    sampling:'independent-random-phase',transferExpected:expectedHistogram(adc,stimulus,samples)}
+}
+
+function checkedCounts(counts) {
+  check(counts && Number.isInteger(counts.length), 'Expected histogram counts')
+  const size=counts.length, bits=Math.log2(size)
+  check(Number.isInteger(bits) && bits>=3 && bits<=14, 'Histogram size must be a 3–14 bit code space')
+  const copy=new Float64Array(size)
+  let samples=0
+  for (let i=0;i<size;i++) {
+    check(Number.isSafeInteger(counts[i]) && counts[i]>=0, 'Histogram counts must be nonnegative safe integers')
+    copy[i]=counts[i]
+    samples+=counts[i]
+  }
+  check(Number.isSafeInteger(samples) && samples>0, 'Histogram must contain samples')
+  return {copy,size,samples}
+}
+
+function stimulusModel(stimulus, size) {
+  check(stimulus && typeof stimulus === 'object', 'Expected a stimulus description')
+  if (stimulus.kind === 'uniform') {
+    const {low,high}=stimulus
+    finite(low,'lower input limit')
+    finite(high,'upper input limit')
+    check(low<=0 && high>=size && Number.isFinite(high-low), 'Uniform stimulus must span the full converter range')
+    const cdf=x=>Math.max(0,Math.min(1,(x-low)/(high-low)))
+    const inverse=p=>low+(high-low)*p
+    return {kind:'uniform',low,high,cdf,inverse}
+  }
+  if (stimulus.kind === 'sine') {
+    const {center,amplitude}=stimulus
+    finite(center,'sine center')
+    finite(amplitude,'sine amplitude')
+    check(amplitude>0 && center-amplitude<0 && center+amplitude>size, 'Sine stimulus must overdrive both rails')
+    const cdf=x=>.5+Math.asin(Math.max(-1,Math.min(1,(x-center)/amplitude)))/Math.PI
+    const inverse=p=>center-amplitude*Math.cos(Math.PI*p)
+    return {kind:'sine',center,amplitude,cdf,inverse}
+  }
+  throw new RangeError('Stimulus kind must be uniform or sine')
+}
+
+function expectedHistogram(adc, stimulus, samples) {
+  integer(samples,1,100000000,'sample count')
+  // Before offset, every trial lies inside the nominal rails. Translate
+  // these edges before integration so overdrive can exercise shifted codes.
+  const model=stimulusModel(stimulus,adc.size), shape=transfer({...adc,offset:0})
+  const expected=new Float64Array(adc.size)
+  for (let code=0;code<adc.size;code++) {
+    const below=code===0 ? 0 : model.cdf(shape.edges[code]+adc.offset)
+    const above=code===adc.size-1 ? 1 : model.cdf(shape.edges[code+1]+adc.offset)
+    expected[code]=samples*Math.max(0,above-below)
+  }
+  return expected
+}
+
+function analyzeHistogram(counts, stimulus, confidence = .95) {
+  const checked=checkedCounts(counts), {copy,size,samples}=checked
+  finite(confidence,'confidence')
+  check(confidence>.5 && confidence<1, 'Confidence must be between 0.5 and 1')
+  const model=stimulusModel(stimulus,size)
+  const edges=new Float64Array(size+1), probabilities=new Float64Array(size)
+  const expected=new Float64Array(size), expectedZeroProbability=new Float64Array(size)
+  const zeroHits=[], statisticallyUnexpectedZeroHits=[]
+  edges[size]=size
+  let cumulative=0
+  for (let code=0;code<size;code++) {
+    const lower=code===0 ? 0 : code
+    const upper=code===size-1 ? size : code+1
+    const p=(code===size-1 ? 1 : model.cdf(upper))-(code===0 ? 0 : model.cdf(lower))
+    probabilities[code]=Math.max(0,p)
+    expected[code]=samples*probabilities[code]
+    expectedZeroProbability[code]=Math.exp(samples*Math.log1p(-Math.min(probabilities[code],1)))
+    cumulative+=copy[code]
+    if (code<size-1) edges[code+1]=Math.max(edges[code],Math.min(size,model.inverse(cumulative/samples)))
+    if (copy[code]===0) {
+      zeroHits.push(code)
+      if (expectedZeroProbability[code] < 1-confidence) statisticallyUnexpectedZeroHits.push(code)
+    }
+  }
+  const shape=characterize(edges)
+  const zeroHitUpperProbability=-Math.expm1(Math.log1p(-confidence)/samples)
+  return {kind:model.kind,size,samples,confidence,counts:copy,expected,probabilities,
+    expectedZeroProbability,edges:shape.edges,centers:shape.centers,dnl:shape.dnl,inl:shape.inl,
+    zeroHits,statisticallyUnexpectedZeroHits,zeroHitUpperProbability,
+    peakDnl:shape.peakDnl,peakInl:shape.peakInl}
+}
+
+function buildLut(analysis) {
+  check(analysis && analysis.centers && analysis.centers.length===analysis.size, 'Expected analyzed code centers')
+  const lut=new Float64Array(analysis.size)
+  for (let i=0;i<lut.length;i++) {
+    finite(analysis.centers[i],'LUT center')
+    check(analysis.centers[i]>=0 && analysis.centers[i]<=analysis.size, 'LUT center outside code range')
+    lut[i]=analysis.centers[i]
+  }
+  return lut
+}
+
+function evaluateLut(codes, references, lut) {
+  check(codes && references && lut && codes.length===references.length && codes.length>0, 'Codes and references must have equal nonzero length')
+  let raw=0, corrected=0
+  for (let i=0;i<codes.length;i++) {
+    const code=codes[i], reference=references[i]
+    check(Number.isInteger(code) && code>=0 && code<lut.length, 'Code outside LUT')
+    finite(reference,'reference input')
+    finite(lut[code],'LUT center')
+    raw+=(code+.5-reference)**2
+    corrected+=(lut[code]-reference)**2
+  }
+  const rawRms=Math.sqrt(raw/codes.length), correctedRms=Math.sqrt(corrected/codes.length)
+  const improvementDb=correctedRms===rawRms ? 0 : 20*Math.log10(rawRms/correctedRms)
+  return {samples:codes.length,rawRms,correctedRms,improvementDb}
+}
+
+function validateLut(adc, lut, options = {}) {
+  exactOptions(options,['samples','seed','low','high','noiseSigma'])
+  check(lut && lut.length===adc.size, 'LUT size does not match converter')
+  const samples=options.samples ?? 65536
+  const seed=options.seed ?? 16003
+  const low=options.low ?? 0
+  const high=options.high ?? adc.size
+  const noiseSigma=options.noiseSigma ?? 0
+  integer(samples,1,10000000,'holdout sample count')
+  integer(seed,0,4294967295,'seed')
+  finite(low,'lower holdout limit')
+  finite(high,'upper holdout limit')
+  finite(noiseSigma,'noise sigma')
+  check(0<=low && low<high && high<=adc.size, 'Holdout range must lie inside the converter range')
+  check(noiseSigma>=0 && noiseSigma<=adc.size, 'Noise sigma outside limits')
+  const random=rng(seed), noise=noiseSource(random,noiseSigma)
+  let raw=0, corrected=0
+  for (let i=0;i<samples;i++) {
+    const reference=low+(high-low)*random.uniform()
+    const code=convert(adc,reference,null,noise)
+    finite(lut[code],'LUT center')
+    raw+=(code+.5-reference)**2
+    corrected+=(lut[code]-reference)**2
+  }
+  const rawRms=Math.sqrt(raw/samples), correctedRms=Math.sqrt(corrected/samples)
+  const improvementDb=correctedRms===rawRms ? 0 : 20*Math.log10(rawRms/correctedRms)
+  return {samples,seed,low,high,noiseSigma,rawRms,correctedRms,improvementDb,holdout:true}
+}
+
+return {simulateUniform,simulateSine,expectedHistogram,analyzeHistogram,buildLut,evaluateLut,validateLut}
+})()
+
+const module5=(()=>{
+const { check }=module0
+const { train, fitBits, csv }=module3
+const { simulateSine, simulateUniform, analyzeHistogram, validateLut, evaluateLut }=module4
+const { simulateCodes, compareReconstructions, analyzeCodes }=module2
+
+function histogram(p,adc,counts=null) {
+  const {kind,samples,seed}=p.test
+  const sine=kind==='sine'
+  const range=sine ? {center:adc.size*p.test.centerPct/100,amplitude:adc.size*p.test.spanPct/200} : {low:0,high:adc.size}
+  const capture=counts ? null : (sine?simulateSine:simulateUniform)(adc,{samples,seed,...range})
+  return {...analyzeHistogram(counts || capture.counts,{kind,...range}),stimulus:{kind,...range},theory:capture?.transferExpected}
+}
+
+function calibration(p,device,hist) {
+  const {adc}=device
+  const seed=p.test.seed
+  const learned=train(adc,(seed+1)>>>0)
+  const holdout={samples:65536,seed:(seed+2)>>>0}
+  const verify=lut=>validateLut(adc,lut,holdout)
+  return {learned,reference:verify(device.static.centers),bits:verify(learned.lut),density:verify(hist.centers)}
+}
+
+function crossValidate(adc,codes,values) {
+  check(values.length===codes.length,'Expected paired inputs and codes')
+  check(codes.length>=2*(adc.bits+1),'Need two records per parameter')
+  const split=Math.floor(codes.length/2)
+  for (const [begin,end,role] of [[0,split,'Training'],[split,codes.length,'Holdout']]) {
+    const basis=[]
+    let low=adc.size, high=0, minCode=adc.size, maxCode=0
+    for (let j=begin;j<end;j++) {
+      const c=codes[j]
+      low=Math.min(low,values[j]); high=Math.max(high,values[j])
+      minCode=Math.min(minCode,c); maxCode=Math.max(maxCode,c)
+      if (basis.length===adc.bits+1) continue
+      const row=Array.from({length:adc.bits+1},(_,i)=>i===adc.bits ? 1 : 2*((c>>i)&1)-1)
+      for (const v of basis) {
+        const dot=v.reduce((sum,x,i)=>sum+x*row[i],0)
+        for (let i=0;i<v.length;i++) row[i]-=dot*v[i]
+      }
+      const norm=Math.hypot(...row)
+      if (norm>1e-8) basis.push(row.map(x=>x/norm))
+    }
+    check(basis.length===adc.bits+1,role+' record does not identify all bits')
+    check(high-low>=.8*adc.size && maxCode-minCode>=.8*(adc.size-1),role+' span below 80%')
+  }
+  const model=fitBits(adc.bits,codes.slice(0,split),values.slice(0,split))
+  const holdout=evaluateLut(codes.slice(split),values.slice(split),model.lut)
+  return {...model,holdout,split}
+}
+
+function spectrum(p,adc,record=null,lut=null) {
+  const f=p.fft
+  const {sampleRate,length,cycles,amplitudePct,noise,jitterPs,window}=f
+  const toneFrequency=sampleRate*cycles/length
+  const options={sampleRate,toneFrequency,window}
+  const codes=record || simulateCodes(adc,{length,sampleRate,toneFrequency,
+    amplitude:adc.size*amplitudePct/200,phase:.31,jitterRms:jitterPs*1e-12,
+    comparatorNoiseRms:noise,seed:(p.test.seed+3)>>>0}).codes
+  check(codes.length===length,'Record must match FFT length')
+  if (record && !lut) return {codes,raw:analyzeCodes(codes,options)}
+  const centers=lut || train(adc,(p.test.seed+1)>>>0).lut
+  return {codes,...compareReconstructions(codes,{...options,centers})}
+}
+
+function exportStatic(t) {
+  const codes=Array.from(t.dnl.keys())
+  return csv(['code','lowLsb','highLsb','dnl','inl','centerLsb'],[codes,t.edges.slice(0,-1),t.edges.slice(1),t.dnl,t.inl.slice(0,-1),t.centers])
+}
+function exportHistogram(h) {
+  return csv(['code','count'],[Array.from(h.counts.keys()),h.counts])
+}
+function exportSpectrum(s) {
+  const keys=['frequencyHz','rawDbc'], cols=[s.raw.frequencyHz,s.raw.magnitudeDbc]
+  if (s.calibrated) { keys.push('calibratedDbc'); cols.push(s.calibrated.magnitudeDbc) }
+  return csv(keys,cols)
+}
+
+return {histogram,calibration,crossValidate,spectrum,exportStatic,exportHistogram,exportSpectrum}
+})()
+
+const module6=(()=>{
+const study = {
+  "settings": {
+    "bits": 10,
+    "sigma": 1.2,
+    "slope": 0.8,
+    "offset": 0,
+    "memory": 0,
+    "trim": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "step": 0.5,
+  "radius": 4,
+  "first": 16001,
+  "n": 4096,
+  "limit": 0.75,
+  "scenarios": [
+    {
+      "bow": 0,
+      "summary": {
+        "packed": {
+          "before": {
+            "pass": 0,
+            "median": 2.053633193862993,
+            "p95": 2.361268246362613,
+            "max": 2.7321414557057437
+          },
+          "after": {
+            "pass": 0,
+            "median": 1.195519628148645,
+            "p95": 1.589393471491121,
+            "max": 2.1446057554460367
+          },
+          "boundary": 3964,
+          "trim": {
+            "both": 0,
+            "neither": 4096,
+            "onlyA": 0,
+            "onlyB": 0
+          }
+        },
+        "mirror": {
+          "before": {
+            "pass": 3864,
+            "median": 0.36981156583658503,
+            "p95": 0.7665860407625473,
+            "max": 1.5602403250794055
+          },
+          "after": {
+            "pass": 4096,
+            "median": 0.23660255941598507,
+            "p95": 0.38028652664218043,
+            "max": 0.66883125531254
+          },
+          "boundary": 5,
+          "trim": {
+            "both": 3864,
+            "neither": 0,
+            "onlyA": 0,
+            "onlyB": 232
+          }
+        },
+        "woven": {
+          "before": {
+            "pass": 3896,
+            "median": 0.3675774574089701,
+            "p95": 0.7454300700108263,
+            "max": 1.4998728894348687
+          },
+          "after": {
+            "pass": 4095,
+            "median": 0.23424876375111126,
+            "p95": 0.3751635930543671,
+            "max": 0.8106277408975302
+          },
+          "boundary": 5,
+          "trim": {
+            "both": 3896,
+            "neither": 1,
+            "onlyA": 0,
+            "onlyB": 199
+          }
+        }
+      },
+      "mirrorVsWoven": {
+        "both": 3681,
+        "neither": 17,
+        "onlyA": 183,
+        "onlyB": 215
+      },
+      "trimmedMirrorVsWoven": {
+        "both": 4095,
+        "neither": 0,
+        "onlyA": 1,
+        "onlyB": 0
+      }
+    },
+    {
+      "bow": 0.6,
+      "summary": {
+        "packed": {
+          "before": {
+            "pass": 0,
+            "median": 2.0695632887656075,
+            "p95": 2.3652305518244248,
+            "max": 2.7255805622727394
+          },
+          "after": {
+            "pass": 0,
+            "median": 1.5554586843362017,
+            "p95": 1.9705983516307128,
+            "max": 2.441018377557441
+          },
+          "boundary": 4096,
+          "trim": {
+            "both": 0,
+            "neither": 4096,
+            "onlyA": 0,
+            "onlyB": 0
+          }
+        },
+        "mirror": {
+          "before": {
+            "pass": 83,
+            "median": 1.5590344843117236,
+            "p95": 2.1704611259517037,
+            "max": 3.098196303019961
+          },
+          "after": {
+            "pass": 4092,
+            "median": 0.24914433072751763,
+            "p95": 0.45598999381195426,
+            "max": 0.9223237767020009
+          },
+          "boundary": 1984,
+          "trim": {
+            "both": 83,
+            "neither": 4,
+            "onlyA": 0,
+            "onlyB": 4009
+          }
+        },
+        "woven": {
+          "before": {
+            "pass": 3894,
+            "median": 0.3868027057552581,
+            "p95": 0.7471532099448268,
+            "max": 1.5015143039472036
+          },
+          "after": {
+            "pass": 4095,
+            "median": 0.27012072616054184,
+            "p95": 0.41195830122478583,
+            "max": 0.8450222438551691
+          },
+          "boundary": 4,
+          "trim": {
+            "both": 3894,
+            "neither": 1,
+            "onlyA": 0,
+            "onlyB": 201
+          }
+        }
+      },
+      "mirrorVsWoven": {
+        "both": 76,
+        "neither": 195,
+        "onlyA": 7,
+        "onlyB": 3818
+      },
+      "trimmedMirrorVsWoven": {
+        "both": 4091,
+        "neither": 0,
+        "onlyA": 1,
+        "onlyB": 4
+      }
+    }
+  ]
+}
+
+return {study}
+})()
+
+const module7=(()=>{
+const colors=['#2055da','#d05a29','#058579','#794aca']
+const palette=['#55d4ef','#7089ff','#62e0b4','#f1b667','#c2a0ff','#fe826e','#fedc87','#92c5ff','#d391b3','#c0e7ae','#a6a0ff','#8cd4ca','#ff8cb7','#93a6bd','#fff']
+
+function chip(canvas,d,mode,selected) {
+  const {banks,units,cols,rows,adc}=d
+  canvas.width=1024
+  canvas.height=1024*rows/cols
+  const ctx=canvas.getContext('2d'), pitch=1024/cols, gap=Math.max(1,pitch*.085)
+  let extent=0
+  for (const v of units) extent=Math.max(extent,Math.abs(v-1))
+  for (let i=0;i<banks.length;i++) {
+    const x=i%cols*pitch, y=Math.floor(i/cols)*pitch
+    const r=(units[i]-1)/(extent||1)
+    ctx.fillStyle=mode==='banks' ? (banks[i]===adc.bits?'#fff':palette[banks[i]]) :
+      r>0?`hsl(23 88% ${86-38*r}%)`:`hsl(201 91% ${86+46*r}%)`
+    ctx.globalAlpha=mode==='banks' && selected!==banks[i] ? .56:1
+    ctx.fillRect(x+gap/2,y+gap/2,pitch-gap,pitch-gap)
+  }
+  return extent
+}
+
+const label=x=>Math.abs(x)>=10000 ? (x/1000).toFixed(1)+'k' : +x.toFixed(2)
+function graph(series,options={}) {
+  const {cursor=null,start=0,end=series[0].length-1,axis=i=>i,height=205,action='',stairs=false}=options
+  const width=window.innerWidth<=760?370:action==='bit'?500:800
+  const left=61,right=width-18,top=12,bottom=height-29
+  let min=0,max=0
+  for (const values of series) for (let i=start;i<=end;i++) {
+    if (Number.isFinite(values[i])) {
+      min=Math.min(min,values[i])
+      max=Math.max(max,values[i])
+    }
+  }
+  min=options.min??min
+  max=options.max??max
+  if (min===max) { min-=1; max+=1 }
+  const X=i=>+(left+(right-left)*(i-start)/(end-start)).toFixed(2)
+  const Y=v=>+(top+(bottom-top)*(max-Math.max(min,Math.min(max,v)))/(max-min)).toFixed(2)
+  let svg=`<svg class="chart" role="img" aria-label="${options.title}" viewBox="0 0 ${width} ${height}" ${action?`data-chart="${action}" data-start="${start}" data-end="${end}"`:''}>`
+  const ticks=Math.min(4,end-start)
+  for (let i=0;i<=ticks;i++) {
+    const v=min+(max-min)*i/ticks, k=Math.round(start+(end-start)*i/ticks)
+    svg+=`<path d="M${left} ${Y(v)} H${right}" stroke="#dfe6ee"/><text x="52" y="${Y(v)+4}" text-anchor="end">${label(v)}</text><text y="${height-7}" x="${X(k)}" text-anchor="${i===ticks?'end':i===0?'start':'middle'}">${label(axis(k))}</text>`
+  }
+  for (let s=0;s<series.length;s++) {
+    const values=series[s],group=Math.max(1,Math.ceil((end-start+1)/1400))
+    let path=''
+    for (let i=start;i<=end;i+=group) {
+      let low=i,high=i
+      for (let k=i+1;k<Math.min(i+group,end+1);k++) {
+        if (values[k]<values[low]) low=k
+        if (values[k]>values[high]) high=k
+      }
+      for (const k of low===high?[low]:[Math.min(low,high),Math.max(low,high)]) {
+        const x=X(k),y=Y(values[k])
+        path+=!path?`M${x} ${y}`:stairs?`H${x}V${y}`:`L${x} ${y}`
+      }
+    }
+    svg+=`<path d="${path}" stroke="${colors[s]}" stroke-width="1.45" fill="none" opacity="${s ? .82 : 1}" vector-effect="non-scaling-stroke"/>`
+  }
+  if (cursor!==null) {
+    svg+=`<path d="M${X(cursor)} ${top}V${bottom}" stroke="#1d344e" stroke-dasharray="4 3"/>`
+    series.forEach((a,i)=>svg+=`<circle cx="${X(cursor)}" cy="${Y(a[cursor])}" r="4" fill="${colors[i]}" stroke="white"/>`)
+  }
+  return svg+'</svg>'
+}
+
+return {colors,palette,chip,graph}
+})()
+
+const module8=(()=>{
+const { check }=module0
+
+function encodeRom(lut) {
+  const bits=Math.log2(lut.length)
+  check(Number.isInteger(bits) && bits>=3 && bits<=14,'Invalid LUT size')
+  const max=64*lut.length-1
+  const rows=[]
+  let saturated=0,peak=0
+  for (const value of lut) {
+    check(Number.isFinite(value),'Invalid ROM value')
+    const rounded=Math.round(64*value)
+    const word=Math.max(0,Math.min(max,rounded))
+    saturated+=Number(word!==rounded)
+    peak=Math.max(peak,Math.abs(word/64-value))
+    rows.push(word.toString(16).padStart(Math.ceil((bits+6)/4),'0'))
+  }
+  return {text:rows.join('\n')+'\n',bits,saturated,peak}
+}
+
+return {encodeRom}
+})()
+
+const module9=(()=>{
+const { check, convert }=module0
+const { tune, bound }=module1
+const { preset, presets, inspect, csv, readCsv }=module3
+const { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum }=module5
+const { study }=module6
+const { chip, graph, colors, palette }=module7
+const { encodeRom }=module8
+
+const $=sel=>document.querySelector(sel)
+const sequence=n=>Array.from({length:n},(_,i)=>i)
+const tabs=['array','static','density','fit','fft','trim','study']
+const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static'}
+let en=false, id=presets.includes(location.hash.slice(1))?location.hash.slice(1):'gradient'
+let tab=tabs.includes(location.hash.slice(1))?location.hash.slice(1):intro[id]
+let p=preset(id), d=inspect(p), cache={}, imports={}, cursor=511, input=510.3, bit=0, mode='banks', bin=173, zoom=false, focusCell=null
+const l=(zh,english)=>en?english:zh
+const num=(x,n=3)=>Number.isFinite(x)?(+x.toFixed(n)).toString():String(x)
+const grouped=x=>x.toLocaleString('en-US')
+const btn=(key,label,style='')=>`<button data-action="${key}" class="${style}">${label}</button>`
+const select=(key,value,options)=>`<select data-field="${key}">${options.map(([v,label])=>`<option value="${v}" ${v===value?'selected':''}>${label}</option>`).join('')}</select>`
+const field=(key,label,value,step='any')=>`<label class="line">${label}<input data-field="${key}" type="number" value="${value}" step="${step}" required></label>`
+const range=(key,label,value,max,step=1)=>`<input aria-label="${label}" data-field="${key}" type="range" min="0" max="${max}" step="${step}" value="${value}">`
+const panel=(title,body,tools='',cls='')=>`<section class="panel ${cls}"><div class="row"><h2>${title}</h2><div class="actions">${tools}</div></div>${body}</section>`
+const table=(header,rows,current=-1)=>`<div class="scroll"><table><thead><tr>${header.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((row,i)=>`<tr class="${current===i?'selected':''}">${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+const cells=rows=>`<div class="datagrid">${rows.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>`
+const note=(text,warning=false)=>`<div class="callout ${warning?'alert':''}">${text}</div>`
+const hint=text=>`<p class="note">${text}</p>`
+const legend=labels=>`<div class="legend">${labels.map((v,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${v}</span>`).join('')}</div>`
+const bar=(v,max,color)=>`<div class="bar"><div style="width:${100*v/max}%;background:${color}"></div></div>`
+const layouts=()=>[['packed',l('连续排列','Packed')],['mirror',l('中心镜像','Mirrored')],['woven',l('镜像交织','Interleaved')]]
+const labNames=()=>l(['阵列与判决','静态线性','码密度','数字校准','动态频谱','电容修调','批次实验'],['Array & SAR','Linearity','Histogram','Calibration','Spectrum','Trim','Study'])
+function controls() {
+  const {bits,layout,sigma,slope,bow,offset,memory,seed,trim}=p.die
+  const names=l(['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声'],['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise'])
+  $('header').innerHTML=`<div class="width"><div class="brand"><svg viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" rx="12" fill="#184fd8"/><path d="M8 33H15V24H23V16H32V10H38" stroke="white" fill="none" stroke-width="3.5"/><path d="M24 33H36" stroke="#65ebcf" stroke-width="4"/></svg><div><h1>BitForge</h1><small>016 / SAR ADC LAB</small></div></div>
+  <div class="actions">${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
+  $('aside').innerHTML=`<div class="row"><h3>${l('实验工程','Experiment')}</h3>${btn('fold',l('参数设置','Settings')) .replace('<button','<button id="fold"')}${btn('reset',l('重置','Reset'),'link')}</div>
+  <div class="wide"><label><small>${l('载入示例','Load preset')}</small>${select('preset',id,[...(id===''?[['',l('自定义','Custom')]]:[]),...presets.map((v,i)=>[v,names[i]])])}</label></div>
+  <div class="settings"><section><h3>${l('电荷再分配阵列','Charge array')}</h3>
+  <label>${l('分辨率','Resolution')}${select('bits',bits,sequence(12).map(i=>[i+3,(i+3)+' bit']))}</label>
+  <label>${l('版图布局','Placement')}${select('layout',layout,layouts())}</label>
+  ${field('vref',l('参考电压','Reference')+' / V',p.vref,.001)}
+  </section><section><h3>${l('工艺偏差','Process variation')}</h3>
+  ${field('sigma',l('单元 σ','Cell σ')+' / %',sigma,.1)}
+  ${field('slope',l('纵向梯度','Y slope')+' / %',slope,.1)}
+  ${field('bow',l('二次系数','Curvature')+' / %',bow,.1)}
+  ${field('seed',l('阵列种子','Die seed'),seed,1)}
+  ${btn('next',l('下一片 →','Next die →'),'link')}
+  </section><section><h3>${l('比较与建立','Decision & settling')}</h3>
+  ${field('offset',l('失调','Offset')+' / LSB',offset,.05)}
+  ${field('memory',l('残留系数','Residual'),memory,.001)}
+  ${hint(l('0 表示完全建立。每次试探保留上一拍与目标之差的指定比例。','Zero means settled. Each trial retains a fraction of the prior DAC error relative to its new target.'))}
+  </section><section><details id="banks"><summary>${l('逐位修调','Bank trim')} / Cᵤ</summary>${trim.map((v,i)=>field('cap'+i,'B'+(bits-1-i),v,.05)).join('')}${btn('clearTrim',l('全部归零','Clear all'))}</details></section></div>`
+  $('nav').innerHTML=tabs.map((k,i)=>btn('tab-'+k,labNames()[i],tab===k?'active':'')).join('')
+  $('footer').innerHTML=`BitForge 1.0.0　·　${l('离线行为级仿真，文件仅在本机处理。更改工程参数会清除已导入的测量记录。','Offline behavioral model. Files stay on device. Project edits clear imported records.')}`
+  document.documentElement.lang=en?'en':'zh-CN'
+}
+
+function metrics() {
+  const t=d.static
+  const rows=[[l('模型缺码','Missing codes'),t.missing,'/ '+grouped(d.adc.size),t.missing>0],
+    ['|DNL| '+l('峰值','peak'),num(t.peakDnl),'LSB'],['|INL| '+l('峰值','peak'),num(t.peakInl),'LSB'],
+    [l('原始重建 RMS','Raw RMS'),num(t.rawRms),'LSB']]
+  $('#metrics').innerHTML=rows.map(([a,b,c,w])=>`<div class="metric"><small>${a}</small><strong class="${w?'warn':''}">${b}<em>${c}</em></strong></div>`).join('')
+  $('#metrics').hidden=tab==='study'
+  $('#metrics').style.display=tab==='study'?'none':'grid'
+}
+function arrayView() {
+  const {adc}=d,n=adc.size,b=adc.bits
+  const trace=[],code=convert(adc,input,trace),step=trace[bit]
+  const word=code.toString(2).padStart(b,'0'),v=x=>num(x*p.vref/n,6)+' V'
+  const switches=['banks','errors'].map((x,i)=>btn(x,i?l('偏差','Error'):l('分组','Banks'),mode===x?'active':'')).join('')
+  const map=panel(l('单位电容版图','Unit capacitors'),`<div class="row"><small>${d.cols} × ${d.rows}　/　${layouts().find(x=>x[0]===p.die.layout)[1]}</small><b class="eyebrow">CDAC</b></div>
+    <div class="canvas"><canvas tabindex="0" role="grid" aria-label="${l('电容分组图，方向键移动','Bank map, move with arrow keys')}" aria-describedby="probe"></canvas></div>
+    <div id="key" class="legend"></div>
+    <div id="probe" class="note" aria-live="polite">${l('点击单元或用方向键查看电容值与所属位。','Click or use arrow keys to inspect a cell.')}</div>`,switches,'dark')
+  const steps=panel(l('逐次逼近','Successive approximation'),`
+    <div><div class="row">${field('input',l('输入 / LSB','Input / LSB'),input,.01)}<b class="blue">${v(input)}</b></div>${range('input',l('输入','Input'),input,n,.01)}</div>
+    <div class="row"><div><small>${l('输出码','Output code')}</small><b class="num">${code}</b></div><div><small>${l('重建电压','Reconstruction')}</small><b class="num">${v(code+.5)}</b></div></div>
+    <div class="bits" style="grid-template-columns:repeat(${b},1fr)">${trace.map((x,i)=>btn('bit-'+i,`<small>B${x.bit}</small>${word[i]}`,i===bit?'active':x.keep?'one':'')).join('')}</div>
+    <div class="row"><h3>${l('第 ','Trial ')}${bit+1} / ${b}　B${step.bit} · ${step.keep?l('保留','Keep'):l('清除','Clear')}</h3><div class="actions">${btn('prevBit','←') .replace('<button','<button aria-label="Previous bit"')}${btn('nextBit','→').replace('<button','<button aria-label="Next bit"')}</div></div>
+    ${cells([[l('试探目标','Trial target'),v(step.trial)],[l('比较阈值','Threshold'),v(step.threshold)],[l('输入减阈值','Overdrive'),num(input-step.threshold)+' LSB'],[l('阵列权重','Bank weight'),num(adc.weights[bit])+' LSB']])}
+    <div>${legend([l('阈值 / LSB','Threshold / LSB'),l('输入','Input')])}${graph([trace.map(r=>r.threshold),trace.map(()=>input)],{title:'SAR',cursor:bit,action:'bit',axis:i=>i+1,stairs:true,height:211})}</div>`,btn('trace',l('判决记录 ↓','Trace ↓'),'link'))
+  return `<div class="duo die">${map}${steps}</div>`+panel(l('同一组单元，改变连线','Same cells, different wiring'),
+    `<div class="switch">${layouts().map(([k,v])=>btn('layout-'+k,v,p.die.layout===k?'active':'')).join('')}</div>`+
+    hint(l('切换版图时，空间位置的随机偏差保持不变。选择上方任一位可高亮对应的电容组。','Switching layouts preserves each site’s variation. Select a bit above to light its bank.'))+
+    table(['Bit',l('标称 Cᵤ','Nominal Cᵤ'),l('实际 Cᵤ','Built Cᵤ'),l('修调 Cᵤ','Trim Cᵤ'),l('权重 LSB','Weight LSB')],trace.map((x,i)=>['B'+x.bit,2**x.bit,num(d.sums[i],5),p.die.trim[i],num(adc.weights[i],5)]),bit),btn('tab-static',l('定位缺码 →','Inspect codes →'),'link'))
+}
+let probeIndex=null
+function drawMap() {
+  const canvas=$('canvas')
+  const extent=chip(canvas,d,mode,bit)
+  if (probeIndex!==null) {
+    const pitch=canvas.width/d.cols,x=probeIndex%d.cols,y=Math.floor(probeIndex/d.cols)
+    const ctx=canvas.getContext('2d'), bank=d.banks[probeIndex]
+    ctx.globalAlpha=1
+    ctx.strokeStyle='#101f36'
+    ctx.lineWidth=6
+    ctx.strokeRect(x*pitch,y*pitch,pitch,pitch)
+    ctx.strokeStyle='#fff'
+    ctx.lineWidth=3
+    ctx.strokeRect(x*pitch,y*pitch,pitch,pitch)
+    $('#probe').textContent=`(${x}, ${y})　${bank===d.adc.bits?'Dummy':'B'+(d.adc.bits-1-bank)}　${num(d.units[probeIndex],6)} Cᵤ`
+  }
+  $('#key').innerHTML=mode==='banks'?palette.slice(0,d.adc.bits).map((c,i)=>`<span><i class="dot" style="background:${c}"></i>B${d.adc.bits-1-i}</span>`).join('')+'<span>□ Dummy</span>':
+    `<span style="color:#77cfff">−${num(100*extent)}%</span><span>0</span><span style="color:#ffad75">+${num(100*extent)}%</span>`
+}
+
+const getHist=()=>cache.hist??=histogram(p,d.adc,imports.counts)
+const getFit=()=>cache.fit??=calibration(p,d,getHist())
+const getSpectrum=()=>cache.fft??=spectrum(p,d.adc,imports.codes,imports.pairs?.lut)
+const getGrid=()=>cache.grid??=tune(p.die)
+function cursorBar() {
+  return `<div><div class="row">${field('cursor',l('码值','Code'),cursor,1)}<div class="actions">${btn('zoom',zoom?l('显示全图','Full span'):l('局部放大','Zoom'))}${btn('worst',l('最大 |DNL|','Peak |DNL|'))}</div></div>${range('cursor','Code',cursor,d.adc.size-1)}</div>`
+}
+function span() {
+  return {cursor,action:'cursor',start:zoom?Math.max(0,cursor-24):0,end:zoom?Math.min(d.adc.size-1,cursor+24):d.adc.size-1}
+}
+function staticView() {
+  const t=d.static, k=cursor
+  const missing=Array.from(t.dnl.keys()).filter(i=>t.dnl[i]===-1)
+  const lo=Math.max(0,k-4), hi=Math.min(d.adc.size,k+5)
+  return panel(l('逐码线性误差','Linearity by code'),
+    cursorBar()+cells([[l('输入区间 / LSB','Input interval / LSB'),`[${num(t.edges[k])}, ${num(t.edges[k+1])})`],['DNL　/　INL',num(t.dnl[k])+'　/　'+num(t.inl[k])]])+
+    legend(['DNL / LSB','INL / LSB'])+graph([t.dnl,t.inl],{...span(),title:'DNL / INL',height:246})+
+    hint(l('点击曲线或拖动游标。INL 为左边界相对理想位置的偏移，包含增益和失调。','Select the plot or move the cursor. INL is the left boundary error including gain and offset.')),
+    btn('staticCsv','CSV ↓'))+
+    panel(l('零宽度区间','Zero-width intervals'),
+      (missing.length?`<div class="actions">${missing.slice(0,32).map(i=>btn('code-'+i,i,k===i?'active':'')).join('')}${missing.length>32?'…':''}</div>`:note(l('整个输入范围内，每个码都可达。','Every code is reachable across the input span.')))+
+      table([l('码值','Code'),l('下界','Low'),l('上界','High'),l('宽度','Width'),'DNL','INL'],sequence(hi-lo).map(i=>[lo+i,...[t.edges[lo+i],t.edges[lo+i+1],1+t.dnl[lo+i],t.dnl[lo+i],t.inl[lo+i]].map(v=>num(v,5))]),k-lo),
+      btn('trial',l('跟踪该阈值 →','Trace threshold →'),'link')+btn('tab-density',l('模拟采集 →','Simulate →'),'link'))
+}
+function densityView() {
+  const h=getHist(), k=cursor
+  const chart=[h.counts,h.expected], keys=[l('采集计数','Counts'),l('理想期望','Ideal mean')]
+  if (h.theory) { chart.push(h.theory); keys.push(l('模型期望','Model mean')) }
+  const first=h.zeroHits.slice(0,20)
+  return panel(l('码密度测试','Code density'),`<div class="controls"><label>${l('激励','Source')}${select('kind',p.test.kind,[['uniform',l('均匀随机','Uniform')],['sine',l('随机相位正弦','Sine')]])}</label>
+    ${field('samples',l('模拟样本数','Simulated N'),p.test.samples,1)}${field('testSeed',l('采样种子','Test seed'),p.test.seed,1)}</div>`+
+    (p.test.kind==='sine'? `<div class="controls">${field('spanPct',l('峰峰值 / %FS','Peak to peak / %FS'),p.test.spanPct,.1)}${field('centerPct',l('中心 / %FS','Center / %FS'),p.test.centerPct,.1)}</div>`:'')+
+    hint(l('均匀输入覆盖满量程。正弦需越过两端，先设定实际峰峰值和中心。CSV 需使用相同激励，表头 code,count。','Uniform input covers full scale. Set actual sine span and center to cross both rails. Match the stimulus for code,count CSV.'))+
+    (imports.counts?note(l('已导入计数。顶部指标始终来自阵列模型。','Imported counts. Top metrics always refer to the array model.')):'')+
+    cells([[l('总样本','Samples'),grouped(h.samples)],[l('零命中码','Empty bins'),h.zeroHits.length],[l('估计峰值 |DNL|','Estimated peak |DNL|'),num(h.peakDnl)],[l('估计峰值 |INL|','Estimated peak |INL|'),num(h.peakInl)]]),
+    btn('countsImport',l('导入计数','Load counts'))+btn('countsCsv','CSV ↓')+(imports.counts?btn('simulation',l('返回仿真','Simulate')):''))+
+    panel(l('观测与期望','Observed vs expected'),cursorBar()+legend(keys)+graph(chart,{...span(),title:'Counts'})+
+    cells([[l('计数 / 理想期望','Count / ideal'),h.counts[k]+' / '+num(h.expected[k],2)],[l('估计码宽 / LSB','Width / LSB'),num(h.dnl[k]+1)]])+
+    note(l(`零命中不证明缺码。对预先指定的一个码，若独立采样中零命中，命中概率的单侧 95% 上限为 ${num(100*h.zeroHitUpperProbability,7)}%。`,`An empty bin does not establish a missing code. For one preselected code with zero hits in independent draws, the 95% upper probability bound is ${num(100*h.zeroHitUpperProbability,7)}%.`))+
+    `<div class="actions">${first.map(i=>btn('code-'+i,i)).join('')}${first.length<h.zeroHits.length?'…':''}</div>`,
+    btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
+}
+function romHint(lut) {
+  const r=encodeRom(lut)
+  return hint(l(`ROM 为 ${r.bits+6} 位无符号数，小数 6 位。饱和 ${r.saturated} 项，量化最大偏差 ${num(r.peak,6)} LSB。`,
+    `ROM uses ${r.bits+6} unsigned bits, 6 fractional. ${r.saturated} clipped words. Peak rounding and clipping error ${num(r.peak,6)} LSB.`))
+}
+function fitView() {
+  if (imports.pairs) {
+    const m=imports.pairs
+    return panel(l('外部配对记录','Imported reference pairs'),note(l('前半段训练，后半段验证。请确认记录按时间分开且各自覆盖量程。','First half for training, second for testing. Verify independence and full-span coverage.'))+
+      cells([[l('训练样本','Training'),m.split],[l('验证样本','Test'),m.holdout.samples],['RMS / LSB',num(m.holdout.rawRms)+' → '+num(m.holdout.correctedRms)],[l('相邻反转','LUT reversals'),m.reversals]])+
+      romHint(m.lut)+`<div class="actions">${btn('lut','LUT ↓') }${btn('rom','ROM ↓')}${btn('tab-fft',l('分析频谱 →','Spectrum →'))}</div>`,btn('simulation',l('返回仿真','Simulate')))
+  }
+  const f=getFit(), h=getHist()
+  const rows=[[l('原始码中心','Raw code center'),f.bits.rawRms],[l('直方图反演','Histogram inversion'),f.density.correctedRms],[l('逐位回归','Bit regression'),f.bits.correctedRms],[l('已知模型边界','Exact model edges'),f.reference.correctedRms]]
+  const max=Math.max(...rows.map(r=>r[1]))
+  return panel(l('独立验证集的重建误差','Holdout reconstruction error'),
+    (imports.counts?note(l('外部计数得到的查找表在当前模拟阵列上交叉测试，结果不代表外部器件。','Imported histogram LUT tested against this simulated die only.'),true):'')+
+    hint(l(`直方图用 ${grouped(h.samples)} 个样本。回归用 2,048 对已知输入与输出码。四种方案共用另外 65,536 次均匀随机输入。`,`Histogram with ${grouped(h.samples)} samples. Regression uses 2,048 known pairs. All four share 65,536 separate uniform test inputs.`))+
+    rows.map(([name,rms],i)=>`<div><div class="row"><b>${name}</b><code>${num(rms,5)} LSB</code></div>${bar(rms,max,colors[i])}</div>`).join('')+
+    note(l(`逐位校准增益 ${num(f.bits.improvementDb,2)} dB。查找表有 ${f.learned.reversals} 处相邻下降。数字映射无法恢复 ${d.static.missing} 个不可达码。`,`Regression gain ${num(f.bits.improvementDb,2)} dB. The LUT has ${f.learned.reversals} adjacent decreases. Digital mapping leaves ${d.static.missing} unreachable codes.`),f.learned.reversals>0),
+    btn('pairsImport',l('导入配对 CSV','Open pairs'))+btn('pairsCsv',l('样本 ↓','Pairs ↓'))+btn('lut','LUT ↓')+btn('rom','ROM ↓'))+
+    panel(l('逐码校正量','Correction per code'),legend([l('位回归','Regression'),l('直方图','Histogram'),l('模型','Model')])+
+    graph([f.learned.lut,h.centers,d.static.centers].map(a=>a.map((v,i)=>v-i-.5)),{...span(),title:'LUT − code − 0.5'})+
+    cursorBar()+cells([['Code '+cursor+' → LSB',num(f.learned.lut[cursor],6)],[l('直方图中心','Histogram center'),num(h.centers[cursor],6)]])+
+    romHint(f.learned.lut)+hint(l('导入配对表头为 code,inputLsb。导出 LUT 对应逐位回归，保留浮点值。','Import code,inputLsb pairs. The LUT export contains floating-point regression outputs.')),btn('tab-fft',l('查看频谱 →','View spectrum →'),'link'))
+}
+function fftView() {
+  const f=p.fft
+  const config=panel(l('正弦采集','Sine capture'),`<div class="controls">
+    <label>${l('记录长度','Length')}${select('length',f.length,sequence(11).map(i=>[2**(i+6),2**(i+6)]))}</label>
+    ${field('sampleRate',l('采样率','Sample rate')+' / Hz',f.sampleRate)}
+    ${field('cycles',l('记录内周期','Cycles'),f.cycles,.01)}
+    <label>${l('窗函数','Window')}${select('window',f.window,[['rectangular',l('矩形','Rectangular')],['hann','Hann'],['blackmanHarris92','Blackman–Harris']])}</label>
+    </div><div class="controls">
+    ${field('amplitudePct',l('幅度 / %FS','Amplitude / %FS'),f.amplitudePct,.1)}
+    ${field('noise',l('比较噪声 σ / LSB','Comparator σ / LSB'),f.noise,.05)}
+    ${field('jitterPs',l('抖动 σ / ps','Jitter σ / ps'),f.jitterPs,1)}</div>`+
+    hint(l('CSV 首行为 code。先设定记录长度、采样率和基波周期数。外部码流仅在导入配对表后执行回归校准。','CSV header code. Set length, rate and tone cycles first. Calibration on imported codes requires a reference-pair fit.'))+
+    (imports.codes||imports.pairs?note((imports.codes?l('外部码流','External codes'):l('模拟码流','Simulated codes'))+' · '+(imports.pairs?l('外部配对校准','External fit'):l('未校准','Raw only'))):''),
+    btn('codesImport',l('导入码流','Load codes'))+btn('codesCsv',l('码流 ↓','Codes ↓'))+((imports.codes||imports.pairs)?btn('simulation',l('返回仿真','Simulate')):''))
+  let result
+  try { result=getSpectrum() } catch (e) { return config+note(e.message,true) }
+  const {raw,calibrated}=result, series=calibrated?[raw,calibrated]:[raw]
+  const names=[l('原始','Raw'),l('位回归','Bit fit')].slice(0,series.length)
+  const k=bin
+  return config+panel(l('单边频谱','One-sided spectrum'),
+    legend(names)+graph(series.map(s=>s.magnitudeDbc),{min:-140,max:5,cursor:k,axis:i=>raw.frequencyHz[i]/1000,title:'dBc / kHz',action:'bin',height:240})+
+    `<div><div class="row"><code>Bin ${k} · ${num(raw.frequencyHz[k],2)} Hz</code><b>${series.map(s=>num(s.magnitudeDbc[k],2)).join(' / ')} dBc</b></div>${range('bin','FFT bin',bin,f.length/2)}</div>`+
+    table(['','SINAD / dB','SNR / dB','SFDR / dBc','THD / dBc','ENOB'],series.map((s,i)=>[names[i],...[s.sinadDb,s.snrDb,s.sfdrDb,s.thdDb,s.enobBits].map(x=>num(x,3))]))+
+    hint(l('横轴 kHz，纵轴 dBc，下限 −140。按基波积分功率归一化，ENOB 未补偿输入幅度。','Axes in kHz and dBc, clipped below −140. Relative to integrated tone power. ENOB has no amplitude correction.'))+
+    (!Number.isInteger(f.cycles)?note(l('非相干采样会产生泄漏。对比矩形窗和 Blackman–Harris 窗的读数。','Noncoherent capture leaks energy. Compare rectangular and Blackman–Harris windows.'),true):'')+
+    [...new Set(series.flatMap(s=>s.warnings))].map(w=>note(w,true)).join(''),
+    btn('spur',l('最大杂散','Largest spur'))+btn('binsCsv','CSV ↓'))
+}
+
+function trimView() {
+  const {best,grid,step}=getGrid()
+  const chosen=focusCell===null?best:grid[focusCell]
+  let heat='<span>↓ →</span>'+sequence(9).map(i=>`<span>${(i-4)*step}</span>`).join('')
+  for (const [i,c] of grid.entries()) {
+    if (i%9===0) heat+=`<span>${c.a*step}</span>`
+    if (!c.valid) { heat+='<span>×</span>'; continue }
+    const color=c.missing?'#f9c8b0':`hsl(${168+Math.min(1,c.score/2)*51} 68% ${65+Math.min(1,c.score/2)*26}%)`
+    heat+=`<button data-action="pick-${i}" style="background:${color}" aria-label="${c.a*step}, ${c.b*step}, ${num(c.score)}" class="${c===chosen?'selected':''}">${c.missing?'×'+c.missing:num(c.score,2)}</button>`
+  }
+  const rows=[d.static,chosen,best]
+  return `<div class="duo">`+panel(l('双位修调搜索','Two-bank trim search'),
+    hint(l('行对应最高位，列对应次高位，单位 Cᵤ。选择方格预览。','Rows adjust the MSB, columns the next bit in Cᵤ. Select to preview.'))+
+    `<div class="heat" style="grid-template-columns:repeat(10,1fr)">${heat}</div>`+
+    hint(l('橙色 ×n 表示缺 n 个码，灰叉表示电容越界。其他格显示 |DNL|、|INL| 两个峰值中的较大值（LSB）。','Orange ×n counts unreachable codes. Gray × is invalid. Other entries show the larger absolute DNL or INL peak in LSB.')))+
+    panel(l('搜索结果','Grid result'),cells([[l('当前选择','Selection'),chosen.trim.slice(0,2).join(' / ')],[l('最优设置','Grid optimum'),best.trim.slice(0,2).join(' / ')]] )+
+    table(['',l('缺码','Missing'),'|DNL|','|INL|'],rows.map((r,i)=>[l(['当前','预览','最优'],['Current','Preview','Best'])[i],r.missing,num(r.peakDnl),num(r.peakInl)]))+
+    note(l('先最小化缺码数，再比较最坏线性误差，最后选修调量绝对值之和最小的一组。仅替换最高两位的修调量。','Minimize missing codes, then worst linearity, then total absolute trim. Only the two highest trims are replaced.'))+
+    `<div class="actions">${btn('apply',l('应用所选','Apply selection'))}${btn('best',l('应用最优','Apply best'),'primary')}${btn('clearTrim',l('清除修调','Clear trims'))}</div>`+
+    hint(l('搜索直接使用模型边界，假设可以增减等效电容。实际步长、寄生参数与面积代价需要另行验证。','Uses exact model boundaries and signed changes in capacitance. Physical steps, parasitics and area require separate verification.'))+
+    btn('tab-static',l('检查静态曲线 →','View linearity →'),'link'))+'</div>'
+}
+function studyView() {
+  return panel(l('镜像布局能抵消哪些误差？','What does symmetry cancel?'),
+    note(l('固定批次实验，独立于左侧参数。10 bit，单元 σ 为 1.2%，纵向梯度 0.8%。每种条件复用相同的 4,096 组单元偏差，比较布局和 81 组修调设置。','Fixed study independent of editor. 10 bits, 1.2% cell σ and 0.8% vertical slope. The same 4,096 draws are paired across layouts, curvature and 81 trim settings.'))+
+    hint(l('达标条件为 |DNL| 和 |INL| 峰值均不超过 0.75 LSB。仅表示当前模型下的模拟达标率。','Both absolute peaks must be ≤ 0.75 LSB. These are simulated pass rates.')),btn('studyJson','JSON ↓'))+
+    `<div class="duo">${study.scenarios.map(s=>panel(l('二次系数 ','Curvature ')+s.bow+'%',
+      legend([l('未修调','Before'),l('修调后','Trimmed')])+layouts().map(([key,name])=>{
+        const r=s.summary[key]
+        return `<div><h3>${name}</h3>${[r.before,r.after].map((v,i)=>`<div class="row"><span>${grouped(v.pass)} / 4,096</span><b>${num(100*v.pass/study.n,2)}%</b></div>${bar(v.pass,study.n,colors[i])}`).join('')}</div>`
+      }).join('')+hint(l('仅镜像 / 仅交织达标，修调前','Only mirror / only interleaved pass before trim')+'　'+s.mirrorVsWoven.onlyA+' / '+s.mirrorVsWoven.onlyB))).join('')}</div>`+
+    panel(l('复查第一片','Inspect the first draw'),hint(l('加载二次系数 0.6%、种子 16001 的阵列。改变布局后，再搜索修调量。','Load the 0.6% curvature case at seed 16001. Change placement, then repeat trim search.'))+
+    `<div class="actions">${layouts().map(([key,v])=>btn('study-'+key,v)).join('')}</div>`)
+}
+function render(full=true) {
+  const fold=$('#banks')?.open
+  const active=document.activeElement
+  const key=active?.dataset.field,action=active?.dataset.action
+  if (full) { controls(); metrics(); if (fold) $('#banks').open=true }
+  $('#view').innerHTML=({array:arrayView,static:staticView,density:densityView,fit:fitView,fft:fftView,trim:trimView,study:studyView})[tab]()
+  if (tab==='array') drawMap()
+  if (key||action) {
+    const target=key?$(`[data-field="${key}"][type="${active.type}"]`)||$(`[data-field="${key}"]`):$(`[data-action="${action}"]`)
+    target?.focus({preventScroll:true})
+  }
+}
+function reset(next,name='',which=tab) {
+  const checked=inspect(next)
+  p=next; d=checked; id=name; tab=which
+  imports={}; cache={}; focusCell=null; zoom=false; bit=0; probeIndex=null
+  input=+(d.adc.size*.49834).toFixed(2)
+  cursor=d.adc.size/2-1; bin=Math.round(p.fft.cycles)
+  render()
+}
+function download(file,body) {
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([body],{type:'application/octet-stream'}))
+  a.download=file; a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+const save=(file,value)=>download(file+'.json',JSON.stringify(value,null,2)+'\n')
+function edit(key,value) {
+  if (key==='preset') return reset(preset(value),value,intro[value])
+  if (key==='cursor') cursor=bound(value,0,d.adc.size-1,'Code',true)
+  else if (key==='bin') bin=bound(value,0,p.fft.length/2,'Bin',true)
+  else if (key==='input') input=bound(value,0,d.adc.size,'Input')
+  else {
+    const next=structuredClone(p)
+    if (key==='vref') next.vref=value
+    else if (key==='bits') { next.die.bits=value; next.die.trim=Array(value).fill(0) }
+    else if (key.startsWith('cap')) next.die.trim[Number(key.slice(3))]=value
+    else if (key==='testSeed') next.test.seed=value
+    else if (Object.hasOwn(next.fft,key)) {
+      next.fft[key]=value
+      if (key==='length') next.fft.cycles=Math.min(value/2-1,next.fft.cycles)
+    } else if (Object.hasOwn(next.test,key)) next.test[key]=value
+    else if (Object.hasOwn(next.die,key)) next.die[key]=value
+    else throw Error('Unknown control')
+    if (key==='bits') return reset(next)
+    const checked=inspect(next)
+    if (key==='length'||key==='cycles') bin=Math.round(next.fft.cycles)
+    p=next; d=checked; id=''; cache={}; focusCell=null
+    if (key!=='window') imports={}
+    probeIndex=null
+    return render()
+  }
+  render(false)
+}
+function pickFile(kind) {
+  const file=$('#file')
+  file.accept=kind==='open'?'.json':'.csv'
+  file.dataset.kind=kind
+  file.value=''
+  file.click()
+}
+async function loadFile(file,kind) {
+  check(file.size<=8388608,'Maximum file size 8 MiB')
+  const body=await file.text()
+  if (kind==='open') return reset(JSON.parse(body.replace(/^\uFEFF/,'')))
+  const {codes,values}=readCsv(body,({countsImport:'code,count',codesImport:'code',pairsImport:'code,inputLsb'})[kind],d.adc.size)
+  if (kind==='countsImport') {
+    histogram(p,d.adc,values)
+    imports={counts:values}
+  } else if (kind==='pairsImport') {
+    const pairs=crossValidate(d.adc,codes,values)
+    imports={pairs,codes:imports.codes}
+  } else {
+    spectrum(p,d.adc,codes,imports.pairs?.lut)
+    imports={codes,pairs:imports.pairs}
+  }
+  cache={}
+  render()
+}
+function act(key) {
+  if (key.startsWith('tab-')) { tab=key.slice(4); return render() }
+  if (key.startsWith('bit-')) { bit=Number(key.slice(4)); probeIndex=null }
+  else if (key.startsWith('code-')) cursor=Number(key.slice(5))
+  else if (key.startsWith('pick-')) focusCell=Number(key.slice(5))
+  else if (key.startsWith('layout-')) return edit('layout',key.slice(7))
+  else if (key.startsWith('study-')) {
+    const next=preset('curve')
+    next.die.seed=study.first; next.die.layout=key.slice(6)
+    return reset(next,'','trim')
+  } else switch(key) {
+    case 'reset': return reset(preset(id||'gradient'),id||'gradient')
+    case 'fold': $('aside').classList.toggle('open'); return
+    case 'save': return save('BitForge',p)
+    case 'open': case 'codesImport': case 'pairsImport': case 'countsImport': return pickFile(key)
+    case 'simulation': imports={}; cache={}; break
+    case 'lang': en=!en; return render()
+    case 'banks': case 'errors': mode=key; return render(false)
+    case 'next': return edit('seed',(p.die.seed+1)>>>0)
+    case 'nextBit': bit=(bit+1)%d.adc.bits; probeIndex=null; break
+    case 'prevBit': bit=(bit+d.adc.bits-1)%d.adc.bits; probeIndex=null; break
+    case 'zoom': zoom=!zoom; break
+    case 'worst': cursor=d.static.dnl.findIndex(v=>Math.abs(v)===d.static.peakDnl); break
+    case 'spur': bin=getSpectrum().raw.spurBin; break
+    case 'trial': input=d.static.edges[cursor]; tab='array'; return render()
+    case 'trace': {
+      const trace=[]
+      convert(d.adc,input,trace)
+      const keys=['bit','trial','dac','threshold','keep','code']
+      return download('trace.csv',csv(keys,keys.map(k=>trace.map(s=>Number(s[k])))))
+    }
+    case 'staticCsv': return download('static.csv',exportStatic(d.static))
+    case 'countsCsv': return download('counts.csv',exportHistogram(getHist()))
+    case 'codesCsv': return download('codes.csv',csv(['code'],[getSpectrum().codes]))
+    case 'binsCsv': return download('spectrum.csv',exportSpectrum(getSpectrum()))
+    case 'pairsCsv': {
+      const m=getFit().learned
+      return download('pairs.csv',csv(['code','inputLsb'],[m.codes,m.inputs]))
+    }
+    case 'lut': return download('lut.csv',csv(['code','centerLsb'],[sequence(d.adc.size),(imports.pairs||getFit().learned).lut]))
+    case 'rom': return download('centers.mem',encodeRom((imports.pairs||getFit().learned).lut).text)
+    case 'studyJson': return save('study',study)
+    case 'best': case 'apply': case 'clearTrim': {
+      const next=structuredClone(p)
+      next.die.trim=key==='clearTrim'?Array(d.adc.bits).fill(0):key==='best'||focusCell===null?getGrid().best.trim:getGrid().grid[focusCell].trim
+      return reset(next)
+    }
+  }
+  render(false)
+}
+function probe(i) {
+  probeIndex=i
+  const bank=d.banks[i]
+  if (bank!==d.adc.bits) bit=bank
+  render(false)
+  $('canvas').focus({preventScroll:true})
+}
+document.addEventListener('keydown',event=>{
+  if (event.target.tagName!=='CANVAS') return
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-d.cols,ArrowDown:d.cols}[event.key]
+  if (!delta) return
+  event.preventDefault()
+  probe(Math.min(d.adc.size-1,Math.max(0,(probeIndex??0)+delta)))
+})
+function alertError(e) {
+  $('#alert').hidden=false
+  $('#alert').textContent=l('操作未完成 · ','Action failed · ')+e.message
+  $('#alert').scrollIntoView({block:'nearest'})
+}
+document.addEventListener('change',async event=>{
+  const el=event.target
+  $('#alert').hidden=true
+  try {
+    if (el.id==='file') { if (el.files[0]) await loadFile(el.files[0],el.dataset.kind); return }
+    const key=el.dataset.field
+    if (!key) return
+    const numeric=el.tagName==='INPUT'||['bits','length'].includes(key)
+    if (numeric) check(el.value.trim()!=='','Missing number')
+    edit(key,numeric?Number(el.value):el.value)
+  } catch(e) { render(); alertError(e) }
+})
+document.addEventListener('click',event=>{
+  const el=event.target
+  $('#alert').hidden=true
+  try {
+    const button=el.closest('[data-action]')
+    if (button) return act(button.dataset.action)
+    const plot=el.closest('[data-chart]')
+    if (plot) {
+      const {chart,start,end}=plot.dataset
+      const box=plot.getBoundingClientRect()
+      const width=plot.viewBox.baseVal.width
+      const f=Math.max(0,Math.min(1,((event.clientX-box.left)/box.width*width-61)/(width-79)))
+      const k=Math.round(+start+f*(end-start))
+      if (chart==='bit') return act('bit-'+k)
+      return edit(chart,k)
+    }
+    if (el.tagName==='CANVAS') {
+      const rect=el.getBoundingClientRect()
+      const index=(value,n)=>Math.min(n-1,Math.max(0,Math.floor(value*n)))
+      const x=index((event.clientX-rect.left-6)/(rect.width-12),d.cols)
+      const y=index((event.clientY-rect.top-6)/(rect.height-12),d.rows)
+      probe(y*d.cols+x)
+    }
+  } catch(e) { alertError(e) }
+})
+window.addEventListener('hashchange',()=>{
+  const key=location.hash.slice(1)
+  if (presets.includes(key)) reset(preset(key),key,intro[key])
+  if (tabs.includes(key)) act('tab-'+key)
+})
+window.matchMedia('(max-width:760px)').addEventListener('change',()=>render(false))
+render()
+
+return {}
+})()
+</script>
+</body>
+</html>

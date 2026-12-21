@@ -1,0 +1,33 @@
+name: BitForge checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 22
+          - os: windows-latest
+            node: 24
+          - os: macos-latest
+            node: 24
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tools/examples.mjs
+      - run: node tools/build.mjs
+      - run: git diff --exit-code -- docs/index.html examples
+      - run: node --test
+      - run: node validation/endurance.mjs --batches 10
+      - run: node validation/check.mjs validation/seven-hours
+      - if: runner.os == 'Linux'
+        run: python3 tools/package.py out

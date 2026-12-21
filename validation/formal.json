@@ -1,0 +1,79 @@
+{
+  "yosys": "Yosys 0.72",
+  "proofs": [
+    {
+      "bits": 3,
+      "cycles": 10,
+      "variables": 8048,
+      "clauses": 21619
+    },
+    {
+      "bits": 4,
+      "cycles": 12,
+      "variables": 11663,
+      "clauses": 31336
+    },
+    {
+      "bits": 5,
+      "cycles": 14,
+      "variables": 16268,
+      "clauses": 43787
+    },
+    {
+      "bits": 6,
+      "cycles": 16,
+      "variables": 21313,
+      "clauses": 57374
+    },
+    {
+      "bits": 7,
+      "cycles": 18,
+      "variables": 27038,
+      "clauses": 72793
+    },
+    {
+      "bits": 8,
+      "cycles": 20,
+      "variables": 33443,
+      "clauses": 90044
+    },
+    {
+      "bits": 9,
+      "cycles": 22,
+      "variables": 41342,
+      "clauses": 111547
+    },
+    {
+      "bits": 10,
+      "cycles": 24,
+      "variables": 49253,
+      "clauses": 132898
+    },
+    {
+      "bits": 11,
+      "cycles": 26,
+      "variables": 57856,
+      "clauses": 156117
+    },
+    {
+      "bits": 12,
+      "cycles": 28,
+      "variables": 67151,
+      "clauses": 181204
+    },
+    {
+      "bits": 13,
+      "cycles": 30,
+      "variables": 77138,
+      "clauses": 208159
+    },
+    {
+      "bits": 14,
+      "cycles": 32,
+      "variables": 87817,
+      "clauses": 236982
+    }
+  ],
+  "romWords": 1024,
+  "wordBits": 16
+}

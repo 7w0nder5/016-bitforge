@@ -1,0 +1,38 @@
+{
+  "numpy": "2.5.3",
+  "intervals": {
+    "gradient": {
+      "codes": 1024,
+      "missing": 6,
+      "maxWidthError": 0.0
+    },
+    "ideal": {
+      "codes": 1024,
+      "missing": 0,
+      "maxWidthError": 0.0
+    },
+    "curve": {
+      "codes": 1024,
+      "missing": 0,
+      "maxWidthError": 0.0
+    },
+    "woven": {
+      "codes": 1024,
+      "missing": 0,
+      "maxWidthError": 0.0
+    },
+    "slow": {
+      "codes": 1024,
+      "missing": 4,
+      "maxWidthError": 2.2737367544323206e-13
+    }
+  },
+  "regressionMaxError": 6.8833827526759706e-15,
+  "fft": {
+    "sinadDb": 51.65976980520024,
+    "sfdrDb": 55.078763393258754,
+    "thdDb": -54.661063901356584,
+    "snrDb": 54.67909433637394,
+    "maxErrorDb": 2.1316282072803006e-14
+  }
+}

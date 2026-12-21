@@ -1,0 +1,15 @@
+{
+  "name": "bitforge-sar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Charge redistribution SAR ADC virtual laboratory",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "examples": "node tools/examples.mjs",
+    "test": "node --test",
+    "soak": "node validation/endurance.mjs --batches 10",
+    "verify": "node validation/check.mjs validation/seven-hours"
+  }
+}

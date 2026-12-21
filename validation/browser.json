@@ -1,0 +1,11 @@
+{
+  "engine": "Microsoft Edge",
+  "version": "159.0.4402.72",
+  "offline": true,
+  "layoutChecks": 35,
+  "consoleErrors": [],
+  "tabs": 7,
+  "csvRoundTrips": 3,
+  "projectRoundTrip": true,
+  "invalidProjectRejected": true
+}
