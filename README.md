@@ -72,6 +72,8 @@ BitForge 是一个电荷再分配 SAR ADC 实验台。用同一组 3–14 位阵
 
 ## 运行与复现
 
+**连续长测已通过 [420 个分钟记录](validation/seven-hours/progress.jsonl)和[结束摘要](validation/seven-hours/summary.json)核对。** 静态求解与转换内核运行 7 小时 5 秒，检查 69,725,184 组模拟阵列、57,074,322,456 个码区间。42,424,738,094 次码中心复查均与预期整数码一致。RC、频谱、硬件与浏览器另有[独立验证记录](docs/validation.md)。
+
 解压离线包双击 `BitForge.html`，或直接打开源码里的 [docs/index.html](docs/index.html)。中英文界面均可离线使用。输入文件只在本地处理。命令行用 Node.js 22 或以上版本，无需安装运行时依赖。
 
 ```sh

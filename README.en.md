@@ -38,6 +38,8 @@ The floating-point reconstruction table can decrease between adjacent codes. Che
 
 ## Reproduce
 
+The static solver and conversion kernel completed a continuous [25,205-second run](validation/seven-hours/summary.json). All 420 minute records passed validation. Across 69,725,184 simulated arrays and 57,074,322,456 code intervals, 42,424,738,094 code-center checks yielded zero integer disagreements. Transient, spectral, RTL and browser checks ran separately.
+
 Use Node.js 22 or newer from the repository root. The last two commands launch a new seven-hour run and verify it. The output directory must be new.
 
 ```sh

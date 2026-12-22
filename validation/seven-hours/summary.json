@@ -1,0 +1,23 @@
+{
+  "startUtc": "2026-12-21T19:12:02.035Z",
+  "node": "v24.22.0",
+  "first": 0,
+  "sarSha256": "a0bbb2b068b262a22a6fa30dcdf4f1adadbb70d97110a65bbc336ea01b046955",
+  "testSha256": "45cd0fc6cf97435afdd70c36c7ea4f7850aa17ee8a6c02328d3ae7af5772295c",
+  "batches": 4357824,
+  "arrays": 69725184,
+  "intervals": 57074322456,
+  "missing": 14649584360,
+  "samples": 42424738094,
+  "peaks": {
+    "decision": 0,
+    "dnlSum": 9.094947017729282e-13,
+    "rawRms": 9.094947017729282e-13,
+    "centerRms": 4.547473508864641e-13,
+    "inverse": 6.184563972055912e-11
+  },
+  "peakRssMiB": 190,
+  "seconds": 25205.0003908,
+  "cpuSeconds": 21421.811,
+  "utc": "2026-12-22T02:12:07.040Z"
+}
