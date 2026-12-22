@@ -8,7 +8,25 @@
 
 [![点击版图单元，跟踪 10 次试探和判决](docs/array.png)](https://7w0nder5.github.io/016-bitforge/#gradient)
 
-BitForge 是一个电荷再分配 SAR ADC 实验台。从 3–14 位单位电容阵列出发，跟踪版图偏差、逐位决策、静态线性、直方图和动态频谱。可以把校准结果导出为定点 ROM，接入随附的 [Verilog 控制器与重建模块](docs/rtl.md)。模拟量以理想 LSB 为单位，默认参考电压 2.048 V。所有示例均为仿真。
+BitForge 是一个电荷再分配 SAR ADC 实验台。用同一组 3–14 位阵列参数，追踪空间误差、电容切换、逐位判决、线性度和频谱，再把校准结果导出为 ROM 或逐位定点校正器。默认参考电压 2.048 V。示例工程均为仿真，[进位诊断](docs/carry.md)另用公开 Pico 实测图表的分组统计做对照。
+
+## 从电路到验收
+
+| 想回答的问题 | 交互实验 | 方法与原始记录 |
+| --- | --- | --- |
+| 每次试探留 500 ps 够吗 | [RC 瞬态](https://7w0nder5.github.io/016-bitforge/#rc) | [电荷守恒、开关耗散与独立矩阵复算](docs/rc.md) |
+| 怎样让空间梯度更少影响位权 | [版图优化](https://7w0nder5.github.io/016-bitforge/#layout) | [六个旋转方案和三种基准](docs/placement.md) |
+| 只读输出码，有限的测量预算该花在哪 | [量测预算](https://7w0nder5.github.io/016-bitforge/#budget) | [匹配设计与配对统计](docs/campaign.md) |
+| 哪两个电压点值得重测 | [两次补测](https://7w0nder5.github.io/016-bitforge/#recover) | [外部读数、计划、回传与区间证明](docs/probing.md) |
+| 误差界报小了会怎样 | [误通过反例](https://7w0nder5.github.io/016-bitforge/#bias) | [故意违反输入假设的对照](validation/stress/report.json) |
+| 抖动与比较噪声怎样限制 ENOB | [噪声扫描](https://7w0nder5.github.io/016-bitforge/#sweep) | [三轴扫描与 222 批复算](docs/aperture.md) |
+| 逐位校准在硬件中如何实现 | [定点 RTL](https://7w0nder5.github.io/016-bitforge/#fixed) | [逐拍联仿](docs/rtl.md) · [存储与量化误差](docs/fixed.md) |
+
+## 只看通过数，能选时钟吗
+
+[开关分配实验](docs/rc.md)固定总电导，比较 8,192 片交织阵列。开关电导与标称位权成正比、底板寄生为 5% 时，每拍 50 ps 有 8,173 片通过线性限值，反而多于充分建立时的 7,721 片。但只有 6,561 片的边界位移都在 0.25 LSB 以内。把寄生改成 15%，同为 50 ps 时每片都有缺码。两套独立的电路求解程序复核了全部 491,520 条曲线的分组统计。
+
+[![顶板瞬态与边界位移](docs/rc.png)](https://7w0nder5.github.io/016-bitforge/#rc)
 
 ## 三个可复查的实验
 
@@ -32,12 +50,35 @@ BitForge 是一个电荷再分配 SAR ADC 实验台。从 3–14 位单位电容
 
 [![三种布局在同一批位置误差下的结果](docs/study.png)](https://7w0nder5.github.io/016-bitforge/#study)
 
+加入交叉项和四次项后，镜像与交织的排序还会改变。在另一组 65,536 片配对仿真中，镜像交织通过 28,998 片，旋转分组 λ = 0.1 通过 61,821 片。仅有独立随机偏差时，交织通过的反而多 127 片。打开下图可以在同一张位置误差场上切换分组，比较相邻边、缺码和误差分位数。
+
+[![交织与旋转分组的空间误差对照](docs/layout.png)](https://7w0nder5.github.io/016-bitforge/#layout)
+
+## 只有测量记录时，如何判断是否达标
+
+在 [recover](https://7w0nder5.github.io/016-bitforge/#recover) 工程中，修调档位锁定后，首轮 14,322 条记录将最坏线性误差限制在 [0.59375, 0.78125] LSB。补测两个电压点后，上界降至 0.71875 LSB，可以确认通过。换到 [ambiguous](https://7w0nder5.github.io/016-bitforge/#ambiguous)，追加 16 次仍不足以判定。两组记录都能直接导出并重新导入。
+
+[![局部补测收窄线性区间](docs/recover.png)](https://7w0nder5.github.io/016-bitforge/#recover)
+
+同一批镜像阵列中，局部补测用 46,020 次新增读数判清 1,957 片，完整复扫用 53,286,024 次判清 1,992 片。两路各有一部分样本只有自己能判清。上述区间要求器件稳定且单调、每次参考源误差都在声明的硬界内。低报误差界会造成[错误的通过结论](https://7w0nder5.github.io/016-bitforge/#bias)。
+
+## 从测量图表到数字逻辑
+
+[进位诊断](https://7w0nder5.github.io/016-bitforge/#carry)把 [Markomo 公开的 Pico DNL 数据](https://pico-adc.markomo.me/INL-DNL/)按数字进位和码域分组。在相同的 4,092 个留出点上，预测 DNL 的 RMS 残差从恒零预测的 0.36371 降到 0.04332 LSB。它描述同一图表中可重复的结构，无法据此声称芯片已校准。
+
+10 位 gradient 工程还可以比较 16,384 bit 的逐码 ROM 与保存 264 bit 系数的逐位校正器。两者有 9 个量化输出字不同。Icarus Verilog 联合检查控制器、ROM 与校正器，覆盖 534,065 拍和 40,440 次完整转换。配置存储量不等于实现面积。
+
+[![复位、忙时启动和两条重建路径](docs/fixed.png)](https://7w0nder5.github.io/016-bitforge/#fixed)
+
 ## 运行与复现
 
 解压离线包双击 `BitForge.html`，或直接打开源码里的 [docs/index.html](docs/index.html)。中英文界面均可离线使用。输入文件只在本地处理。命令行用 Node.js 22 或以上版本，无需安装运行时依赖。
 
 ```sh
 node cli.mjs trace examples/gradient.json 510.3
+node cli.mjs rc examples/gradient.json
+node cli.mjs refine examples/recover.json
+node cli.mjs bias
 node cli.mjs calibrate examples/gradient.json
 node cli.mjs fft examples/gradient.json
 node cli.mjs density examples/gradient.json examples/counts.csv
@@ -46,9 +87,9 @@ node cli.mjs rom examples/gradient.json > centers.mem
 node cli.mjs --help
 ```
 
-- [操作手册](docs/manual.md) 包括 8 个工程、3 种 CSV、参数范围及测量回放。
+- [操作手册](docs/manual.md) 包括 10 个工程、13 个视图、3 种输入 CSV、参数范围及测量回放。
 - [码密度](docs/density.md) 与 [FFT](docs/spectrum.md) 说明采样条件、统计区间和指标定义。
 - [验证记录](docs/validation.md) 提供构建、测试、七小时运行、独立 NumPy 复算、Microsoft Edge 检查和发布包复现命令。
 - [数字逻辑](docs/rtl.md) 给出时序约定、定点格式、Yosys 有界验证和 ROM 读回流程。
 
-该行为模型没有寄生提取、晶体管噪声谱或实测工艺参数。模拟通过率取决于所设误差场，不能用作流片良率预测。
+模型包含设定值的集总寄生，未做版图寄生提取，也没有晶体管噪声谱或实测工艺参数。模拟通过率取决于所设误差场，不能用作流片良率预测。

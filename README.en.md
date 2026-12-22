@@ -6,13 +6,22 @@
 
 [![Charge array and successive approximation](docs/english.png)](https://7w0nder5.github.io/016-bitforge/)
 
-Select **EN** to switch language. Open `docs/index.html` directly or unzip the release and open `BitForge.html`. The browser and CLI share a dependency-free JavaScript core. All bundled data are simulated. Files stay on the local machine.
+Select **EN** to switch language. Open `docs/index.html` directly or unzip the release and open `BitForge.html`. The browser and CLI share a dependency-free JavaScript core. Project examples are simulated. Carry analysis also includes grouped moments from a [published Pico DNL plot](https://pico-adc.markomo.me/INL-DNL/). Imported records stay on the local machine.
 
 ## Try three comparisons
 
 - [Placement](https://7w0nder5.github.io/016-bitforge/#gradient) changes connections while preserving the same capacitor at each physical site. Click a cell or use the arrow keys to inspect the bank and trial threshold.
 - [Empty bins](https://7w0nder5.github.io/016-bitforge/#sparse) shows 18 empty bins in 4,096 random draws from an ideal 10-bit ADC. Compare with the exact interval widths.
 - [Matched study](https://7w0nder5.github.io/016-bitforge/#study) pairs 4,096 synthetic dies across placements. With a 0.6% quadratic term, 83 mirrored and 3,894 interleaved arrays pass the 0.75 LSB absolute DNL and INL limits. A two-bank trim search changes those counts to 4,092 and 4,095.
+
+## Explore the circuit and test strategy
+
+- [RC transients](https://7w0nder5.github.io/016-bitforge/#rc) replace scalar settling with a coupled floating top plate and individual bottom switches. At 500 ps per decision, the default example has 24 missing codes versus six at equilibrium. [SciPy verification](validation/rc.json) uses a full nodal matrix exponential and integrates source currents.
+- [Placement](https://7w0nder5.github.io/016-bitforge/#layout) compares three baseline masks with six rotational designs. In the mixed gradient field, 61,821 of 65,536 arrays pass at λ = 0.1 versus 28,998 interleaved. Under random mismatch alone, interleaving passes 127 more. Cross-bank neighbor counts describe dispersion only.
+- [Budget](https://7w0nder5.github.io/016-bitforge/#budget) separates source resolution from the number of trim settings fully measured. [Retest](https://7w0nder5.github.io/016-bitforge/#retest) locks the selected trim and compares targeted readings with independent complete rescans. In the original mirrored cohort, 46,020 extra readings resolve 1,957 cases. Complete rescans resolve 1,992 using 53,286,024 extra readings.
+- [Bias](https://7w0nder5.github.io/016-bitforge/#bias) replays the same 14,331 readings under different error assumptions. Declaring 1/64 LSB while applying a fixed 1/8 LSB bias falsely passes a device with a 0.78374 LSB peak. Restoring the bound leaves the decision open.
+- [Carry analysis](https://7w0nder5.github.io/016-bitforge/#carry) holds out one quarter of the code range at a time. Across 4,092 testable points on the published DNL plot, a carry-group predictor gives 0.04332 LSB RMS error compared with 0.36371 for a zero predictor. This measures within-record prediction only.
+- [RTL](https://7w0nder5.github.io/016-bitforge/#fixed) compares a 16,384-bit ROM with 264 bits of signed coefficients. Nine of 1,024 output words differ due to quantization. The captured Icarus trace is fixed, while the coefficient report follows the current model. [Co-simulation](validation/cosim.json) covers 40,440 conversions.
 
 ## Capture formats
 
@@ -22,6 +31,7 @@ Set resolution before importing UTF-8 CSV. Use exactly one header from the table
 | --- | --- |
 | `code,count` | Every code in ascending order. Uniform full span or independent random-phase sine. Match the actual center and peak-to-peak span first. |
 | `code,inputLsb` | Reference input in ideal LSB. First half trains a bit correction and the second half tests it. Both require full column rank and 80% span coverage. |
+| `code,inputLsb` in Verify | All readings must come from one stable monotone device at a single trim. Set an absolute source error bound before importing. A CSV alone cannot verify provenance. |
 | `code` | One unsigned sample per row, in acquisition order. Set the FFT length, sample rate and cycles per record. An imported record uses no simulated calibration. |
 
 The floating-point reconstruction table can decrease between adjacent codes. Check reversals and saturation before using the unsigned ROM with six fractional bits. The included synchronous [Verilog controller](rtl/sar_control.v) expects a held sample and one settled comparison per clock.
@@ -31,13 +41,20 @@ The floating-point reconstruction table can decrease between adjacent codes. Che
 Use Node.js 22 or newer from the repository root. The last two commands launch a new seven-hour run and verify it. The output directory must be new.
 
 ```sh
+node tools/study.mjs
+node tools/campaign.mjs
+node tools/layout-data.mjs validation/layout/plans.json validation/layout/report.json
+node validation/audit.mjs
 node tools/examples.mjs
 node tools/build.mjs
 node --test
 node cli.mjs fft examples/gradient.json
 node cli.mjs fit examples/gradient.json examples/pairs.csv
 node cli.mjs rom examples/gradient.json > centers.mem
-node tools/study.mjs
+node cli.mjs probe-csv examples/recover.json > coarse.csv
+node cli.mjs plan-csv examples/recover.json coarse.csv > plan.csv
+node cli.mjs merge-csv examples/recover.json coarse.csv examples/answers.csv > combined.csv
+node cli.mjs probe examples/recover.json combined.csv
 node validation/check.mjs validation/seven-hours
 node validation/endurance.mjs --seconds 25205 run-016
 node validation/check.mjs run-016

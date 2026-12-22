@@ -1,11 +1,24 @@
 """Offline interaction checks. Requires Microsoft Edge and Playwright Python."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from datetime import datetime,timezone
+from hashlib import sha256
+from importlib.metadata import version
+from platform import python_version
+from time import perf_counter
 import sys, json
 
 edge=Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
 assert edge.is_file()
 source=Path(sys.argv[1] if len(sys.argv)>1 else 'docs/index.html').resolve()
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+def hashes():
+    return {'pageSha256':sha256(source.read_bytes()).hexdigest(),
+            'scriptSha256':sha256(Path(__file__).read_bytes().replace(b'\r\n',b'\n')).hexdigest()}
+inputs=hashes()
+started=now()
+start=perf_counter()
 out=Path(sys.argv[2] if len(sys.argv)>2 else 'out')
 out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
@@ -59,10 +72,47 @@ with sync_playwright() as pw:
     click('layout-mirror')
     assert '0/ 1,024' in pg.inner_text('#metrics')
     load('open',project)
-    for tab in ['static','density','fit','fft','trim','study']:
+    for tab in ['rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']:
         click('tab-'+tab)
         clean()
         shot(tab)
+    for key in ['budget','retest','bias']:
+        click('chapter-'+key)
+        clean()
+        shot(key)
+    assert '0.783742' in pg.inner_text('#view')
+    bias=download('biasCsv')
+    job=download('biasProject')
+    load('open',job)
+    click('tab-probe')
+    load('probeImport',bias)
+    assert json.loads(download('probeJson').read_text())['result']['decision']=='pass'
+    field('epsilon').fill('0.125')
+    field('epsilon').press('Enter')
+    load('probeImport',bias)
+    assert json.loads(download('probeJson').read_text())['result']['decision']=='unresolved'
+    choose('preset','gradient')
+    click('tab-rc')
+    click('bit-3')
+    assert 'B6 · 2000 ps' in pg.inner_text('#view')
+    assert '6.87417' in pg.inner_text('#view')
+    assert len(download('rcSteps').read_text().splitlines())==322
+    assert len(download('rcLimits').read_text().splitlines())==1026
+    field('stepPs').fill('1000')
+    field('stepPs').press('Enter')
+    assert json.loads(download('rcSetup').read_text())['settings']['stepPs']==1000
+    click('rcReset')
+    assert field('stepPs').input_value()=='500'
+    choose('rcTime',1000)
+    choose('rcBottom',15)
+    experiment=json.loads(download('rcBatchJson').read_text())
+    selected=next(i for i,s in enumerate(experiment['settings']) if s['stepPs']==1000 and s['bottomPct']==15 and s['scaling']==1)
+    click('inspectRc-'+str(selected))
+    assert json.loads(download('rcSetup').read_text())['settings']==experiment['settings'][selected]
+    assert int(field('seed').input_value())==experiment['first']
+    choose('rcTime',500)
+    choose('rcBottom',5)
+    choose('preset','gradient')
     click('tab-static')
     click('zoom')
     click('worst')
@@ -93,6 +143,68 @@ with sync_playwright() as pw:
     choose('window','blackmanHarris92')
     click('spur')
     choose('preset','curve')
+    click('tab-probe')
+    shot('verify')
+    capture=download('probeCsv')
+    report=json.loads(download('probeJson').read_text())['result']
+    assert report['decision']=='pass'
+    load('probeImport',capture)
+    check=json.loads(download('probeJson').read_text())['result']
+    assert check['decision']==report['decision'] and check['verification']['upper']==report['verification']['upper']
+    download('boundsCsv')
+    click('simulation')
+    click('takeProbe')
+    clean()
+    choose('preset','recover')
+    click('dnlBounds')
+    before=download('boundsCsv').read_bytes()
+    click('afterBounds')
+    assert '0.59375 ≤ S ≤ 0.71875 LSB' in pg.inner_text('#view')
+    after=download('boundsCsv').read_bytes()
+    assert before!=after
+    shot('recover')
+    assert json.loads(download('refinedJson').read_text())['probes']==2
+    original=download('probeCsv')
+    load('probeImport',original)
+    assert len(download('envelopeCsv').read_text().splitlines())==1026
+    plan=download('requestCsv').read_text().splitlines()
+    assert [r.split(',')[0] for r in plan[1:]]==['703.40625','703.71875']
+    answers=out/'answers.csv'
+    answers.write_text('code,inputLsb\n703,703.71875\n703,703.40625\n')
+    load('answerImport',answers)
+    merged=json.loads(download('probeJson').read_text())['result']
+    assert merged['decision']=='pass' and merged['acquisitionVerified'] is False
+    assert len(download('mergedCsv').read_text().splitlines())==14325
+    assert not button('requestCsv').count()
+    click('simulation')
+    load('probeImport',download('refinedCsv'))
+    assert json.loads(download('probeJson').read_text())['result']['decision']=='pass'
+    assert download('boundsCsv').read_bytes()==after
+    choose('preset','ambiguous')
+    assert json.loads(download('refinedJson').read_text())['decision']=='unresolved'
+    click('tab-layout')
+    choose('layoutIndex',7)
+    choose('layoutCase',3)
+    click('nextSite')
+    assert len(download('mask-7').read_text().splitlines())==1025
+    click('tab-carry')
+    assert '8.55158' in pg.inner_text('#view')
+    choose('carrySource','model')
+    download('carryJson')
+    choose('carrySource','pico')
+    click('tab-fixed')
+    click('tick-3')
+    assert '同步复位' in pg.inner_text('#view')
+    click('tick-15')
+    assert len(download('clockCsv').read_text().splitlines())==66
+    choose('precision',8)
+    assert '.COEFF_FRAC(8)' in download('parameters').read_text()
+    assert len(download('weights').read_text().splitlines())==11
+    click('tab-sweep')
+    for direction in ['requestedFrequency','comparatorNoiseRms','jitterRms']:
+        choose('direction',direction)
+        assert json.loads(download('sweepJson').read_text())['result']['variable']==direction
+    choose('preset','curve')
     click('best')
     assert '0.29' in pg.inner_text('#metrics')
     shot('tuned')
@@ -109,16 +221,28 @@ with sync_playwright() as pw:
     for resolution in [3,8,12,14,10]:
         choose('bits',resolution)
         clean()
-    checks=0
-    for width in [1366,1024,768,390,320]:
+    checks=layout_checks=study_checks=0
+    widths=[1366,1024,768,390,320]
+    tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
+    for width in widths:
         pg.set_viewport_size({'width':width,'height':900})
-        for tab in ['array','static','density','fit','fft','trim','study']:
+        for tab in tabs:
             click('tab-'+tab)
             if width==390 and tab=='array': shot('mobile')
             clean()
             checks+=1
-    report={'engine':'Microsoft Edge','version':browser.version,'offline':True,
-        'layoutChecks':checks,'consoleErrors':failures,'tabs':7,'csvRoundTrips':3,
+            layout_checks+=int(tab=='layout')
+        for key in ['study','budget','retest','bias']:
+            click('chapter-'+key)
+            clean()
+            study_checks+=1
+    assert inputs==hashes()
+    report={**inputs,'startUtc':started,'utc':now(),'seconds':perf_counter()-start,
+        'engine':'Microsoft Edge','version':browser.version,'offline':True,
+        'python':python_version(),'playwright':version('playwright'),'widths':widths,
+        'responsiveViewChecks':checks,'layoutViewChecks':layout_checks,'studyChapterChecks':study_checks,
+        'consoleErrors':failures,'tabs':len(tabs),'rcExports':True,
+        'csvRoundTrips':8,'benchRetest':True,'biasReplay':True,
         'projectRoundTrip':True,'invalidProjectRejected':True}
     (out/'browser.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
     print(report)

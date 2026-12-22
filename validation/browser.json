@@ -1,11 +1,30 @@
 {
+  "pageSha256": "6da736b9bff402557450b40de7ed59bdf545bc4477d49768b4d34802d5d70864",
+  "scriptSha256": "aa3b53a3ebe83a5a980c240633cad5a52eee3017c89c369b40e5d0b66446b07a",
+  "startUtc": "2026-12-22T01:23:24.317+00:00",
+  "utc": "2026-12-22T01:23:47.509+00:00",
+  "seconds": 23.182965799998783,
   "engine": "Microsoft Edge",
   "version": "159.0.4402.72",
   "offline": true,
-  "layoutChecks": 35,
+  "python": "3.12.12",
+  "playwright": "1.66.1",
+  "widths": [
+    1366,
+    1024,
+    768,
+    390,
+    320
+  ],
+  "responsiveViewChecks": 65,
+  "layoutViewChecks": 5,
+  "studyChapterChecks": 20,
   "consoleErrors": [],
-  "tabs": 7,
-  "csvRoundTrips": 3,
+  "tabs": 13,
+  "rcExports": true,
+  "csvRoundTrips": 8,
+  "benchRetest": true,
+  "biasReplay": true,
   "projectRoundTrip": true,
   "invalidProjectRejected": true
 }

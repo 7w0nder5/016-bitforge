@@ -53,7 +53,7 @@ export function graph(series,options={}) {
       }
       for (const k of low===high?[low]:[Math.min(low,high),Math.max(low,high)]) {
         const x=X(k),y=Y(values[k])
-        path+=!path?`M${x} ${y}`:stairs?`H${x}V${y}`:`L${x} ${y}`
+        path+=!path?`M${x} ${y}`:options.stepSeries===s?`V${y}H${x}`:stairs?`H${x}V${y}`:`L${x} ${y}`
       }
     }
     svg+=`<path d="${path}" stroke="${colors[s]}" stroke-width="1.45" fill="none" opacity="${s ? .82 : 1}" vector-effect="non-scaling-stroke"/>`

@@ -5,6 +5,9 @@ os.environ["MKL_NUM_THREADS"]="1"
 from pathlib import Path
 import subprocess
 from time import perf_counter
+from datetime import datetime,timezone
+from hashlib import sha256
+from platform import python_version
 import json
 import scipy
 from scipy.linalg import expm
@@ -12,6 +15,15 @@ import numpy as np
 
 root=Path(__file__).resolve().parents[1]
 source=root/"validation"/"settling"
+def hashes():
+    files=["validation/superposition.py","validation/settling/config.json","validation/settling/report.json",
+           "src/silicon.mjs","src/sar.mjs"]
+    return {name:sha256((root/name).read_bytes().replace(b"\r\n",b"\n")).hexdigest() for name in files}
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+node=subprocess.check_output(["node","--version"],text=True).strip()
+started=now()
+inputs=hashes()
 plan=json.loads((source/"config.json").read_text())
 report=json.loads((source/"report.json").read_text())
 start=perf_counter()
@@ -97,7 +109,9 @@ for setting,expected in zip(plan["settings"],report["rows"],strict=True):
     summary.append(dict(index=expected["index"],**measured,maxSummaryErrorLsb=float(difference),
                         medianScoreLsb=float(np.median(scores))))
     print(expected["index"],measured["pass"],difference,flush=True)
-output=dict(scipy=scipy.__version__,draws=total,curves=total*len(summary),seconds=perf_counter()-start,
+assert inputs==hashes()
+output=dict(startUtc=started,utc=now(),inputs=inputs,node=node,python=python_version(),numpy=np.__version__,
+            scipy=scipy.__version__,draws=total,curves=total*len(summary),seconds=perf_counter()-start,
             maximumDifferenceLsb=max(x["maxSummaryErrorLsb"] for x in summary),rows=summary)
 print(json.dumps({k:v for k,v in output.items() if k!="rows"}))
 (root/"validation"/"superposition.json").write_text(json.dumps(output,indent=2)+"\n",encoding="utf8")

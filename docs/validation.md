@@ -6,9 +6,12 @@
 
 ```sh
 node tools/study.mjs
+node tools/campaign.mjs
+node tools/layout-data.mjs validation/layout/plans.json validation/layout/report.json
 node tools/examples.mjs
 node tools/build.mjs
 node --test
+node validation/audit.mjs
 node validation/endurance.mjs --batches 10
 node validation/check.mjs validation/seven-hours
 ```
@@ -20,6 +23,14 @@ node validation/check.mjs validation/seven-hours
 `python validation/reference.py` 需要 Python 3、NumPy 和 Node.js。[复算记录](../validation/reference.json) 对五个工程的 5,120 个码逐一固定决策位，从各次比较的不等式独立求上下界。它复用了导出的阵列权重，没有复算单元位置误差。与递归求解器比较，码宽最大差异约 2.27×10⁻¹³ LSB。
 
 对默认配对表，用增广矩阵最小二乘替代正规方程，回归系数最大差异约 6.88×10⁻¹⁵。用 NumPy 实数 FFT 对默认相干码流重新分配基波、二到五次谐波、最大杂散和噪声功率，四个动态指标最大差异约 2.13×10⁻¹⁴ dB。这些数字描述实现的一致性，未包含测量不确定度。
+
+## 交叉检查与批次验证
+
+- [逐片区间](probing.md)用 `python validation/intervals.py` 复算。SciPy/HiGHS 在六组各 14,322 行记录上给出的边界与最小评分均与 JavaScript 一致。[记录](../validation/intervals.json)。
+- [RC 瞬态](rc.md)用 `python validation/rc.py` 将顶板作为独立状态，积分供电电流，核对 6,144 个码宽和两类能量指标。
+- [孔径与比较噪声](aperture.md)有单独的 30 分钟运行记录。该实验使用精确中心表和 0.5 bit 跌落标准。网页的噪声扫描改用逐位回归表和 1 bit 跌落标准。
+- [量测与反例实验](campaign.md)给出 24,576 个种子上的分辨率、预算、误差界和复测比较。[版图实验](placement.md)固定六个搜索结果后在四种场中评估。
+- `node validation/audit.mjs` 检查各批次的进度、总数、配对关系和记录中列出的源码摘要。新生成的数据和已提交结果可用构建脚本比对。摘要能识别文件变化，无法单独证明采集来源。
 
 ## 七小时长测
 
@@ -39,6 +50,6 @@ node validation/endurance.mjs --batches 1 replay-016 12345
 
 ## 数字逻辑、浏览器和归档
 
-- 在独立环境安装 `yowasp-yosys` 后运行 `python validation/formal.py`。详见[数字验证范围](rtl.md)。
-- Windows 装有 Microsoft Edge 及 Python Playwright 时运行 `python validation/browser.py docs/index.html out`。脚本显式指定 Microsoft Edge 的可执行文件，使用临时隔离环境且断网，不读取个人浏览器配置。[浏览器记录](../validation/browser.json) 覆盖 7 个视图、5 个屏宽、工程文件、CSV 回放、键盘操作和错误输入。
+- 在独立环境安装 `yowasp-yosys` 后运行 `python validation/formal.py` 与 `python validation/fixed.py`。安装 Icarus Verilog 后运行 `python validation/cosim.py`，再用 `node tools/trace.mjs` 重建时序图数据。详见[数字验证范围](rtl.md)。
+- Windows 装有 Microsoft Edge 及 Python Playwright 时运行 `python validation/browser.py docs/index.html out`。脚本显式指定 Microsoft Edge 的可执行文件，使用临时隔离环境且断网，不读取个人浏览器配置。[浏览器记录](../validation/browser.json) 覆盖 13 个视图、5 个屏宽、4 个批次分栏、工程文件、CSV 回放、键盘操作和错误输入。
 - 用 Python 3.12 运行 `python tools/package.py out`。归档使用固定清单、固定时间和 SHA-256，文件已存在时拒绝覆盖。解压至新目录后可将上述浏览器命令的第一个参数指向 BitForge.html。

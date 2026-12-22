@@ -2,11 +2,15 @@ BitForge · 016
 
 解压后双击 BitForge.html。无需本地服务器或联网。可用右上角 EN 切换英文。
 先打开“静态线性”，查看缺失的 6 个码。再看“数字校准”和“动态频谱”。
-操作手册见 docs/manual.md。examples 内的 CSV 均为仿真。
+选择“两次补测确认通过”，比较初次验收区间和补测结论。
+选择“批次实验 → 误差界失效”，查看低报误差导致误通过的反例。
+操作手册见 docs/manual.md。examples 内的 CSV 均为仿真。进位诊断另含公开实测图表的汇总统计。
 如使用命令行，请安装 Node.js 22 或以上版本并运行 node cli.mjs --help。
 完整测试与长测记录见 https://github.com/7w0nder5/016-bitforge 。
 
 Open BitForge.html after extraction and select EN. No server is needed.
-The examples are simulations. For CLI usage run node cli.mjs --help with Node.js 22+.
+Select Two extra readings, then Study → Bound violation to explore uncertainty.
+Example files are simulated. Carry includes grouped statistics from a published Pico plot.
+For CLI usage run node cli.mjs --help with Node.js 22+.
 Hardware models are educational. Check the target before using the ROM.
 Source and verification records are at https://github.com/7w0nder5/016-bitforge .

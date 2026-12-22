@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-const [budget='validation/metrology',retest='validation/refine',stress='validation/stress']=process.argv.slice(2)
+const [budget='validation/metrology',retest='validation/refine',stress='validation/stress',settling='validation/settling']=process.argv.slice(2)
 const load=dir=>JSON.parse(readFileSync(dir+'/report.json','utf8'))
 const b=load(budget),r=load(retest),s=load(stress)
 const total=b.total
@@ -55,7 +55,11 @@ for(const c of r.cells) {
 }
 assert.equal(s.screenAndSelect,r.cells.filter(c=>c.group==='matched').reduce((v,c)=>v+c.coarseReads,0))
 assert.equal(s.calls,s.rows.reduce((v,row)=>v+total*14322+row.extra,0))
+const {settings,conductance,first}=JSON.parse(readFileSync(settling+'/config.json','utf8'))
+const {draws,dcPass,rows}=load(settling)
+assert.equal(rows.length,60)
+assert.equal(settings.length,rows.length)
 const data={total,budget:{settings:b.settings,epsilon:b.epsilon,limit:b.limit,cells:b.cells,pairs:b.pairs},
-  retest:{groups:r.groups,settings:r.settings,cells:r.cells},stress:s.rows}
+  retest:{groups:r.groups,settings:r.settings,cells:r.cells},stress:s.rows,rc:{draws,first,conductance,dcPass,settings,rows}}
 writeFileSync(new URL('../src/campaign.mjs',import.meta.url),'export const campaign = '+JSON.stringify(data)+'\n')
 console.log('Cross-checked',total,'paired draws across budget, retest and stress')

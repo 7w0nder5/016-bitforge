@@ -3,9 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-oBgNZjMn9Mm9rYlovLi15BVzpAiILXxcRORv7FWAsJk='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-TaW1CqfduqK5i9JE31nUa5FUe7EHFQptG7Wxu9YCnEY='; base-uri 'none'; form-action 'none'">
 <title>BitForge · 016 | SAR ADC Lab</title>
 <style>*{box-sizing:border-box}
+.timing{overflow:auto;border-radius:9px;font:13px var(--mono);background:#101f36}
+.timing svg{width:100%;min-width:760px;display:block;cursor:crosshair}
+.carry{display:grid;gap:6px}
+.carry>div{display:grid;grid-template-columns:38px 1fr 76px;gap:10px;align-items:center;font:13px var(--mono)}
+.carry>div>div{height:16px;background:linear-gradient(to right,#f2f5f9 49.85%,#8293af 49.85% 50.15%,#f2f5f9 50.15%);border-radius:3px;position:relative}
+.carry i{display:block;height:100%;border-radius:2px;position:absolute}
+.carry code{text-align:right}
+html nav{gap:3px clamp(10px,1.2vw,20px)}
+html nav button{font-size:13px}
 :root{--ink:#17263e;--muted:#59687f;--line:#dbe2eb;--blue:#164ddb;--deep:#101f36;--orange:#bf461e;--soft:#eff4ff;--mono:Consolas,"SFMono-Regular",monospace}
 body{margin:0;background:#f2f5f9;color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cbd5e2;border-radius:7px;padding:7px 11px;min-width:0}
@@ -92,6 +101,7 @@ tr.selected{color:var(--blue);background:var(--soft)}
 .controls label{flex:1;min-width:115px;font-size:12px;color:var(--muted)}
 .controls input,.controls select{display:block;width:100%;margin-top:4px;padding:7px;color:var(--ink);font-size:14px}
 .controls input{font-family:var(--mono)}
+.controls label.line{display:block}
 .heat{gap:3px;max-width:500px}
 .heat button,.heat span{font:12px var(--mono);padding:0;display:grid;place-items:center;border:0;border-radius:4px;aspect-ratio:1;color:#102d54}
 .heat button.selected{outline:3px solid #0c1c38;outline-offset:-3px}
@@ -108,6 +118,7 @@ code{font-family:var(--mono)}
 @media(max-width:760px){.frame{display:flex;flex-direction:column}.frame>*{width:100%}aside .settings{display:none}aside.open .settings{display:block}aside .wide{margin-bottom:0}aside.open .wide{margin-bottom:10px}.width{padding-block:12px}.width,main,footer{padding-inline:10px}main{padding-top:10px}nav{gap:4px 13px;margin-bottom:10px}nav button{padding:6px 0}#metrics{grid-template-columns:1fr 1fr;gap:10px 0;margin-bottom:10px}.metric:nth-child(3){border:0}.metric strong{font-size:20px}.panel{padding:13px}#view,.duo{gap:10px}.chart text{font-size:13px}.bits{gap:2px}.bits button{font-size:14px}.bits small{font-size:9px}.heat button,.heat span{font-size:10px}.actions,.switch{gap:5px}.actions button,button{padding:6px 8px}.num{font-size:21px}}
 @media(min-width:761px){#fold{display:none}}
 @media(max-width:380px){.heat button,.heat span{font-size:9px}.panel{padding:10px}.chart text{font-size:13px}}
+.interval{height:12px;background:#edf1f6;border-radius:4px;position:relative;margin-top:5px}.interval>*{position:absolute;height:100%;border-radius:4px}.interval i{width:3px;top:-3px;height:18px;background:#e6661a}
 </style>
 </head>
 <body>
@@ -538,7 +549,7 @@ const { check, convert, rng, transfer }=module0
 const { schema, bound, fabricate }=module1
 const { windowNames }=module2
 
-const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise']
+const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise','recover','ambiguous']
 
 function preset(id='gradient') {
   check(presets.includes(id),'Unknown preset')
@@ -551,11 +562,22 @@ function preset(id='gradient') {
   if (id==='sparse') test.samples=4096
   if (id==='leak') fft.cycles=173.33
   if (id==='noise') Object.assign(fft,{noise:.5,jitterPs:5000,cycles:1327})
-  return {format:'bitforge.v1',vref:2.048,die,fft,test}
+  if (id==='recover' || id==='ambiguous') {
+    const j=id==='recover'?17:7
+    Object.assign(die,{sigma:2.4,layout:'mirror',bow:.6,offset:.08,memory:.00025,seed:2616001+j})
+    test.seed=16000001+j*256
+  }
+  const probe={fraction:4,epsilon:1/64,budget:4,limit:.75}
+  return {format:'bitforge.v1',vref:2.048,die,fft,test,probe}
 }
 
 function inspect(p) {
-  schema(p,['format','vref','die','fft','test'],'project')
+  schema(p,['format','vref','die','fft','test','probe'],'project')
+  schema(p.probe,['fraction','epsilon','budget','limit'],'probe')
+  bound(p.probe.fraction,0,8,'Reference fraction bits',true)
+  bound(p.probe.epsilon,0,1,'Reference error')
+  bound(p.probe.budget,1,12,'Scan budget',true)
+  bound(p.probe.limit,0,100,'Linearity limit')
   check(p.format==='bitforge.v1','Expected bitforge.v1')
   bound(p.vref,.01,100,'Reference (V)')
   const die=fabricate(p.die)
@@ -631,7 +653,8 @@ function readCsv(text,header,size) {
   check(typeof text==='string' && text.length<=8*1024*1024,'CSV exceeds 8 MiB')
   const [first,...rows]=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
   check(first===header && ['code','code,count','code,inputLsb'].includes(header),'Expected '+header)
-  check(rows.length>0 && rows.length<=65536,'Expected 1–65536 rows')
+  const maxRows=header==='code,inputLsb'?400000:65536
+  check(rows.length>0 && rows.length<=maxRows,'Expected 1–'+maxRows+' rows')
   const codes=[],values=[]
   for (const [i,row] of rows.entries()) {
     const fields=row.split(',')
@@ -1207,7 +1230,7 @@ function graph(series,options={}) {
       }
       for (const k of low===high?[low]:[Math.min(low,high),Math.max(low,high)]) {
         const x=X(k),y=Y(values[k])
-        path+=!path?`M${x} ${y}`:stairs?`H${x}V${y}`:`L${x} ${y}`
+        path+=!path?`M${x} ${y}`:options.stepSeries===s?`V${y}H${x}`:stairs?`H${x}V${y}`:`L${x} ${y}`
       }
     }
     svg+=`<path d="${path}" stroke="${colors[s]}" stroke-width="1.45" fill="none" opacity="${s ? .82 : 1}" vector-effect="non-scaling-stroke"/>`
@@ -1246,6 +1269,1417 @@ return {encodeRom}
 })()
 
 const module9=(()=>{
+const { check, compile, convert, rng, transfer }=module0
+const { bound, fabricate, score }=module1
+
+// Probe results constrain a monotone transfer, even if the reference at
+// each conversion differs from its programmed value by up to epsilon.
+function envelope(size,epsilon) {
+  const lo=new Float64Array(size+1), hi=new Float64Array(size+1).fill(size)
+  lo[size]=size; hi[0]=0
+  function observe(code,input) {
+    if (code) hi[code]=Math.min(hi[code],input+epsilon)
+    if (code<size-1) lo[code+1]=Math.max(lo[code+1],input-epsilon)
+  }
+  function finish() {
+    for (let k=1;k<size;k++) lo[k]=Math.max(lo[k],lo[k-1])
+    for (let k=size-1;k>0;k--) hi[k]=Math.min(hi[k],hi[k+1])
+    let lower=0, upper=0, worst=0, witness=0
+    let minWidth=size, unresolved=0
+    for (let k=0;k<size;k++) {
+      check(lo[k]<=hi[k],'Inconsistent monotone capture at edge '+k)
+      const a=Math.max(0,lo[k+1]-hi[k]), b=hi[k+1]-lo[k]
+      minWidth=Math.min(minWidth,a)
+      if (!a) unresolved++
+      const high=Math.max(k-lo[k],hi[k]-k,1-a,b-1)
+      const low=Math.max(lo[k]-k,k-hi[k],1-b,a-1)
+      if (high>upper) { upper=high; worst=k }
+      if (low>lower) { lower=low; witness=k }
+    }
+    return {lo,hi,lower,upper,worst,witness,minWidth,unresolved}
+  }
+  return {observe,finish}
+}
+
+function assess(size,codes,inputs,epsilon) {
+  bound(Math.log2(size),3,14,'Resolution',true)
+  bound(epsilon,0,1,'Bound')
+  check(codes.length===inputs.length && codes.length>0,'Expected input/code pairs')
+  const limits=envelope(size,epsilon)
+  for (let i=0;i<codes.length;i++) {
+    limits.observe(bound(codes[i],0,size-1,'Code',true),bound(inputs[i],0,size,'Input'))
+  }
+  return limits.finish()
+}
+
+function verdict(result,limit) {
+  bound(limit,0,100,'Linearity limit')
+  return result.upper<=limit?'pass':result.lower>limit?'fail':'unresolved'
+}
+
+// Explicitly separate stimulus control from the device under test.
+// Search and selection only see requested voltages and observed integers.
+function probeEdges(size,read,fraction,epsilon,record=false,screen=false) {
+  const bits=bound(Math.log2(size),3,14,'Resolution',true)
+  const scale=2**bound(fraction,0,10,'Fraction bits',true)
+  bound(epsilon,0,1,'Bound')
+  const log=record?{codes:[],inputs:[]}:null
+  let calls=0
+  function sample(k) {
+    let a=0, b=size*scale
+    for (let j=0;j<bits+fraction;j++) {
+      const q=(a+b)>>>1, v=q/scale
+      const code=read(v)
+      check(Number.isInteger(code) && code>=0 && code<size,'Bad conversion')
+      calls++
+      if (record) { log.codes.push(code); log.inputs.push(v) }
+      if (code>=k) b=q
+      else a=q
+      if (!screen) limits.observe(code,v)
+    }
+    return [Math.max(0,a/scale-epsilon),Math.min(size,b/scale+epsilon)]
+  }
+  const limits=screen ? null : envelope(size,epsilon)
+  if (screen) {
+    let lower=0
+    const step=Math.max(2,size/8)
+    for (let k=step;k<size;k+=step) {
+      const [la,ha]=sample(k-1), [lb,hb]=sample(k), [lc,hc]=sample(k+1)
+      lower=Math.max(lower,lb-k,k-hb,1-hb+la,lb-ha-1,1-hc+lb,lc-hb-1)
+    }
+    return {lower,calls}
+  }
+  for (let k=1;k<size;k++) sample(k)
+  return {...limits.finish(),calls,log}
+}
+
+function simulateReader(adc,seed,epsilon) {
+  const {uniform}=rng(seed)
+  return input=>convert(adc,input+epsilon*(2*uniform()-1))
+}
+
+function probeTrim(die,{fraction=4,epsilon=.02,budget=4,limit=.75,seed=62017,record=true,audit=true}={}) {
+  bound(budget,1,81,'Full scans',true)
+  bound(seed,0,4294967295,'Seed',true)
+  bound(limit,0,100,'Limit')
+  const {design,sums,adc}=fabricate(die)
+  const grid=[], devices=[]
+  let scans=0, calls=0, pruned=0, choice=null
+  for(let i=0;i<81;i++) {
+    const x=Math.floor(i/9)*.5-2, y=(i%9)*.5-2
+    const caps=design.caps.slice()
+    caps[0]=sums[0]+x; caps[1]=sums[1]+y
+    if (caps[0]<.01 || caps[1]<.01 || caps[0]>2*adc.size || caps[1]>2*adc.size) continue
+    devices[i]=compile({...design,caps})
+    const partial=probeEdges(adc.size,simulateReader(devices[i],(seed+i)>>>0,epsilon),fraction,epsilon,false,true)
+    grid.push({i,x,y,lower:partial.lower,screen:partial.lower,status:'deferred'})
+    calls+=partial.calls
+  }
+  grid.sort((a,b)=>a.lower-b.lower || Math.abs(a.x)+Math.abs(a.y)-Math.abs(b.x)-Math.abs(b.y) || a.i-b.i)
+  for (const point of grid) {
+    if (choice && point.lower>=choice.upper) {
+      point.status='pruned'
+      pruned++
+      continue
+    }
+    if (scans>=budget) continue
+    const run=probeEdges(adc.size,simulateReader(devices[point.i],(seed+81+point.i)>>>0,epsilon),fraction,epsilon)
+    calls+=run.calls
+    scans++
+    point.status='measured'
+    point.lower=Math.max(run.lower,point.lower)
+    point.upper=run.upper
+    if (!choice || point.upper<choice.upper) choice=point
+  }
+  const verification=probeEdges(adc.size,simulateReader(devices[choice.i],(seed+162)>>>0,epsilon),fraction,epsilon,record)
+  calls+=verification.calls
+  const globalLower=Math.min(...grid.map(c=>c.lower))
+  const regretBound=Math.max(0,Math.min(verification.upper,choice.upper)-globalLower)
+  const decision=verdict(verification,limit)
+  let oracle=null, actual=null, baseline=null
+  // Reveal the noiseless transfer only once the setting and verdict are frozen.
+  if (audit) {
+    for (const point of grid) {
+      const t=transfer(devices[point.i])
+      const value=score(t)
+      check(value>=point.lower-1e-9 && (point.upper===undefined || value<=point.upper+1e-9),'Screen enclosure failed')
+      if (point.i===40) baseline=value
+      if (point===choice) {
+        actual=value
+        for (let i=0;i<=adc.size;i++) check(t.edges[i]>=verification.lo[i]-1e-9 && t.edges[i]<=verification.hi[i]+1e-9,'Verification edge outside envelope')
+      }
+      if (!oracle || value<oracle.value) oracle={i:point.i,x:point.x,y:point.y,value}
+    }
+    check(actual-oracle.value<=regretBound+1e-9,'Regret bound violated')
+  }
+  const exhaustive=grid.length*(adc.size-1)*(adc.bits+fraction)+verification.calls
+  return {fraction,epsilon,budget,limit,seed,grid,choice,verification,decision,calls,exhaustive,scans,pruned,
+    deferred:grid.length-pruned-scans,globalLower,regretBound,actual,baseline,oracle}
+}
+
+return {assess,verdict,probeEdges,probeTrim}
+})()
+
+const module10=(()=>{
+const { check }=module0
+const { analyzeCodes, simulateCodes }=module2
+
+const variables=Object.freeze(['requestedFrequency','jitterRms','comparatorNoiseRms'])
+const metrics=Object.freeze(['enobBits','sinadDb','snrDb','thdDb','sfdrDb'])
+const pointKeys=Object.freeze(['length','sampleRate','requestedFrequency','amplitude','common','phase','repetitions','jitterRms','comparatorNoiseRms','seed','centers','window','harmonics','mainLobeBins'])
+const finite=(x,name)=>check(Number.isFinite(x),name+' must be finite')
+const quantile=(sorted,p)=>{
+  const at=(sorted.length-1)*p,lo=Math.floor(at),hi=Math.ceil(at),part=at-lo
+  return sorted[lo]*(1-part)+sorted[hi]*part
+}
+const splitSeed=(seed,index)=>{
+  let x=(seed^Math.imul(index+1,0x9e3779b9))>>>0
+  x=Math.imul(x^(x>>>16),0x85ebca6b)
+  x=Math.imul(x^(x>>>13),0xc2b2ae35)
+  return (x^(x>>>16))>>>0
+}
+
+const apertureVariables=variables
+
+function coherentTone(sampleRate, length, requestedFrequency) {
+  finite(sampleRate,'Sample rate')
+  finite(requestedFrequency,'Requested frequency')
+  check(sampleRate>0,'Sample rate must be positive')
+  check(Number.isSafeInteger(length) && length>=64 && length<=65536 && (length&(length-1))===0,'Length must be a power of two from 64 to 65,536')
+  check(requestedFrequency>0 && requestedFrequency<sampleRate/2,'Requested frequency must be below Nyquist')
+  const exact=requestedFrequency*length/sampleRate
+  let lower=Math.floor(exact)
+  if (!(lower&1)) lower--
+  let upper=Math.ceil(exact)
+  if (!(upper&1)) upper++
+  lower=Math.max(1,Math.min(length/2-1,lower))
+  upper=Math.max(1,Math.min(length/2-1,upper))
+  const bin=Math.abs(exact-lower)<=Math.abs(upper-exact) ? lower : upper
+  const toneFrequency=bin*sampleRate/length
+  return {requestedFrequency,toneFrequency,bin,cycles:bin,relativeError:(toneFrequency-requestedFrequency)/requestedFrequency}
+}
+
+function jitterLimitDb(frequencyHz, jitterRms) {
+  finite(frequencyHz,'Frequency')
+  finite(jitterRms,'Jitter RMS')
+  check(frequencyHz>0,'Frequency must be positive')
+  check(jitterRms>=0,'Jitter RMS must be nonnegative')
+  return jitterRms===0 ? Infinity : -20*Math.log10(2*Math.PI*frequencyHz*jitterRms)
+}
+
+function summarize(values) {
+  const sorted=[...values].sort((a,b)=>a-b),mean=values.reduce((a,b)=>a+b,0)/values.length
+  const variance=values.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,values.length-1)
+  return {values:[...values],min:sorted[0],p05:quantile(sorted,.05),median:quantile(sorted,.5),p95:quantile(sorted,.95),max:sorted.at(-1),mean,standardDeviation:Math.sqrt(variance)}
+}
+
+function summarizeReports(reports) {
+  const result={}
+  for (const metric of metrics) result[metric]=summarize(reports.map(report=>report[metric]))
+  return result
+}
+
+function validatePointOptions(options) {
+  check(options && typeof options==='object','Expected aperture options')
+  check(Object.keys(options).every(key=>pointKeys.includes(key)),'Unknown aperture option')
+  const required=['length','sampleRate','requestedFrequency','amplitude','repetitions']
+  check(required.every(key=>Object.hasOwn(options,key)),'Missing aperture option')
+  check(Number.isSafeInteger(options.repetitions) && options.repetitions>=2 && options.repetitions<=64,'Repetitions must be 2–64')
+  return options
+}
+
+function runAperturePoint(adc, supplied) {
+  check(adc && Number.isInteger(adc.bits) && Number.isInteger(adc.size),'Expected a compiled ADC')
+  const options=validatePointOptions(supplied)
+  const {length,sampleRate,requestedFrequency,amplitude,common=adc.size/2,phase=0,repetitions,jitterRms=0,comparatorNoiseRms=0,seed=16001,centers,window='rectangular',harmonics=5,mainLobeBins}=options
+  const tone=coherentTone(sampleRate,length,requestedFrequency),rawReports=[],calibratedReports=[],captures=[]
+  for (let repetition=0;repetition<repetitions;repetition++) {
+    const captureSeed=splitSeed(seed,repetition)
+    const capture=simulateCodes(adc,{length,sampleRate,toneFrequency:tone.toneFrequency,amplitude,common,phase,jitterRms,comparatorNoiseRms,seed:captureSeed})
+    const analysis={sampleRate,toneFrequency:tone.toneFrequency,window,harmonics}
+    if (mainLobeBins!==undefined) analysis.mainLobeBins=mainLobeBins
+    const raw=analyzeCodes(capture.codes,analysis)
+    rawReports.push(raw)
+    let calibrated=null
+    if (centers!==undefined) {
+      calibrated=analyzeCodes(capture.codes,{...analysis,centers})
+      calibratedReports.push(calibrated)
+    }
+    captures.push({repetition,seed:captureSeed,clippedLow:capture.clippedLow,clippedHigh:capture.clippedHigh,rawWarnings:raw.warnings,calibratedWarnings:calibrated?.warnings??[]})
+  }
+  return {tone,length,sampleRate,amplitude,common,phase,repetitions,jitterRms,comparatorNoiseRms,seed,window,harmonics,mainLobeBins:rawReports[0].mainLobeBins,
+    jitterLimitDb:jitterRms===0 ? null : jitterLimitDb(tone.toneFrequency,jitterRms),captures,raw:summarizeReports(rawReports),calibrated:centers===undefined ? null : summarizeReports(calibratedReports)}
+}
+
+function runApertureSweep(adc, supplied) {
+  check(supplied && typeof supplied==='object','Expected sweep options')
+  const allowed=['variable','values',...pointKeys]
+  check(Object.keys(supplied).every(key=>allowed.includes(key)),'Unknown sweep option')
+  const {variable,values,...base}=supplied
+  check(variables.includes(variable),'Unknown aperture variable')
+  check(Array.isArray(values) && values.length>=2 && values.length<=64,'Sweep values must contain 2–64 points')
+  for (const value of values) finite(value,'Sweep value')
+  for (let i=1;i<values.length;i++) check(values[i]>values[i-1],'Sweep values must be strictly increasing')
+  const points=values.map((value,index)=>runAperturePoint(adc,{...base,[variable]:value,seed:splitSeed(base.seed??16001,index)}))
+  for (let i=0;i<points.length;i++) points[i].variableValue=values[i]
+  if (variable==='requestedFrequency') check(new Set(points.map(point=>point.tone.bin)).size===points.length,'Frequency sweep maps multiple values to one FFT bin')
+  return {variable,values:[...values],points,constant:{...base,centers:base.centers===undefined ? null : 'provided'}}
+}
+
+function findEnobDrop(points, supplied={}) {
+  check(Array.isArray(points) && points.length>=2,'Expected at least two sweep points')
+  check(supplied && typeof supplied==='object','Expected threshold options')
+  check(Object.keys(supplied).every(key=>['dropBits','reconstruction'].includes(key)),'Unknown threshold option')
+  const {dropBits=1,reconstruction='raw'}=supplied
+  finite(dropBits,'ENOB drop')
+  check(dropBits>0,'ENOB drop must be positive')
+  check(reconstruction==='raw' || reconstruction==='calibrated','Unknown reconstruction')
+  for (let i=0;i<points.length;i++) {
+    finite(points[i].variableValue,'Sweep value')
+    check(i===0 || points[i].variableValue>points[i-1].variableValue,'Sweep points must be strictly increasing')
+    check(points[i][reconstruction]?.enobBits,'Missing reconstruction summary')
+  }
+  const baselineEnobBits=points[0][reconstruction].enobBits.median,targetEnobBits=baselineEnobBits-dropBits
+  for (let i=1;i<points.length;i++) {
+    const upper=points[i],lower=points[i-1],upperEnobBits=upper[reconstruction].enobBits.median,lowerEnobBits=lower[reconstruction].enobBits.median
+    if (upperEnobBits<=targetEnobBits) {
+      const portion=lowerEnobBits===upperEnobBits ? 1 : (lowerEnobBits-targetEnobBits)/(lowerEnobBits-upperEnobBits)
+      const threshold=lower.variableValue+Math.max(0,Math.min(1,portion))*(upper.variableValue-lower.variableValue)
+      return {reconstruction,dropBits,baselineEnobBits,targetEnobBits,threshold,lowerValue:lower.variableValue,upperValue:upper.variableValue,lowerEnobBits,upperEnobBits,observed:true}
+    }
+  }
+  return {reconstruction,dropBits,baselineEnobBits,targetEnobBits,threshold:null,lowerValue:points.at(-2).variableValue,upperValue:points.at(-1).variableValue,
+    lowerEnobBits:points.at(-2)[reconstruction].enobBits.median,upperEnobBits:points.at(-1)[reconstruction].enobBits.median,observed:false}
+}
+
+return {apertureVariables,coherentTone,jitterLimitDb,runAperturePoint,runApertureSweep,findEnobDrop}
+})()
+
+const module11=(()=>{
+const { check }=module0
+
+function integer(value,low,high,name) {
+  check(Number.isSafeInteger(value) && value>=low && value<=high,'Invalid '+name)
+}
+
+function exact(options) {
+  check(options && typeof options==='object' && !Array.isArray(options),'Expected fixed-point options')
+  check(Object.keys(options).every(key=>['outputFractionBits','coefficientFractionBits','coefficientWidth'].includes(key)),'Unknown fixed-point option')
+}
+
+function roundPositive(value) {
+  return Math.floor(value+.5)
+}
+
+function roundShift(value,bits) {
+  return bits ? Math.floor((value+2**(bits-1))/2**bits) : value
+}
+
+function signedLiteral(width,value) {
+  return value<0 ? `-${width}'sd${-value}` : `${width}'sd${value}`
+}
+
+function hexWord(width,value) {
+  const modulus=1n<<BigInt(width)
+  const word=value<0 ? modulus+BigInt(value) : BigInt(value)
+  return word.toString(16).padStart(Math.ceil(width/4),'0')
+}
+
+function createFixed(bits, coefficients, options = {}) {
+  exact(options)
+  integer(bits,3,14,'resolution')
+  check(coefficients && coefficients.length===bits+1,'Expected one offset and one coefficient per bit')
+  const outputFractionBits=options.outputFractionBits ?? 6
+  const coefficientFractionBits=options.coefficientFractionBits ?? 12
+  const coefficientWidth=options.coefficientWidth ?? 24
+  integer(outputFractionBits,1,12,'output fractional width')
+  integer(coefficientFractionBits,outputFractionBits,24,'coefficient fractional width')
+  integer(coefficientWidth,8,32,'coefficient word width')
+  const scale=2**coefficientFractionBits
+  const minimum=-(2**(coefficientWidth-1)), maximum=2**(coefficientWidth-1)-1
+  const quantized=new Int32Array(bits+1), sourceCoefficients=new Float64Array(bits+1)
+  let peakCoefficientError=0
+  for (let i=0;i<=bits;i++) {
+    const value=coefficients[i]
+    check(Number.isFinite(value),'Coefficient must be finite')
+    const word=roundPositive(value*scale)
+    check(word>=minimum && word<=maximum,'Coefficient exceeds signed word width')
+    quantized[i]=word
+    sourceCoefficients[i]=value
+    peakCoefficientError=Math.max(peakCoefficientError,Math.abs(word/scale-value))
+  }
+  const params=[`.BITS(${bits})`,`.OUT_FRAC(${outputFractionBits})`,
+    `.COEFF_FRAC(${coefficientFractionBits})`,`.COEFF_WIDTH(${coefficientWidth})`]
+  for (let i=0;i<15;i++) params.push(`.C${i}(${signedLiteral(coefficientWidth,quantized[i]??0)})`)
+  const verilogParameters='#(\n  '+params.join(',\n  ')+'\n)'
+  const memoryText=Array.from(quantized,value=>hexWord(coefficientWidth,value)).join('\n')+'\n'
+  return {format:'bitforge.fixed.v1',bits,size:2**bits,outputFractionBits,
+    coefficientFractionBits,coefficientWidth,outputWidth:bits+outputFractionBits,
+    quantized,sourceCoefficients,peakCoefficientError,verilogParameters,memoryText}
+}
+
+function checkedFixed(fixed) {
+  check(fixed && fixed.format==='bitforge.fixed.v1','Expected bitforge.fixed.v1')
+  integer(fixed.bits,3,14,'resolution')
+  check(fixed.quantized && fixed.quantized.length===fixed.bits+1,'Invalid quantized coefficients')
+  return fixed
+}
+
+function correctCode(code, fixed) {
+  checkedFixed(fixed)
+  integer(code,0,fixed.size-1,'code')
+  const scale=2**fixed.coefficientFractionBits
+  let accumulator=code*scale+scale/2+fixed.quantized[0]
+  for (let i=0;i<fixed.bits;i++) {
+    const coefficient=fixed.quantized[i+1]
+    accumulator+=(code & (fixed.size>>(i+1))) ? coefficient : -coefficient
+  }
+  check(Number.isSafeInteger(accumulator),'Fixed-point accumulator overflow')
+  const rounded=roundShift(accumulator,fixed.coefficientFractionBits-fixed.outputFractionBits)
+  const maximum=2**fixed.outputWidth-1
+  const word=Math.max(0,Math.min(maximum,rounded))
+  return {word,value:word/2**fixed.outputFractionBits,saturated:word!==rounded,accumulator,rounded}
+}
+
+function correctCodes(codes, fixed) {
+  checkedFixed(fixed)
+  check(codes && Number.isSafeInteger(codes.length),'Expected digital codes')
+  const words=new Uint32Array(codes.length), saturated=new Uint8Array(codes.length)
+  for (let i=0;i<codes.length;i++) {
+    const result=correctCode(codes[i],fixed)
+    words[i]=result.word
+    saturated[i]=Number(result.saturated)
+  }
+  return {words,saturated}
+}
+
+function floatValue(code,coefficients,bits) {
+  let value=code+.5+coefficients[0]
+  const size=2**bits
+  for (let i=0;i<bits;i++) value+=(code & (size>>(i+1))) ? coefficients[i+1] : -coefficients[i+1]
+  return value
+}
+
+function compareFixed(coefficients, fixed) {
+  checkedFixed(fixed)
+  check(coefficients && coefficients.length===fixed.bits+1,'Coefficient count does not match fixed contract')
+  const outputScale=2**fixed.outputFractionBits, maximum=2**fixed.outputWidth-1
+  let fixedSquare=0,romSquare=0,fixedPeak=0,romPeak=0,disagreements=0,fixedSaturated=0,romSaturated=0
+  for (let code=0;code<fixed.size;code++) {
+    const reference=floatValue(code,coefficients,fixed.bits)
+    check(Number.isFinite(reference),'Coefficient must be finite')
+    const fixedResult=correctCode(code,fixed)
+    const romRounded=roundPositive(reference*outputScale)
+    const romWord=Math.max(0,Math.min(maximum,romRounded))
+    const fixedError=fixedResult.value-reference, romError=romWord/outputScale-reference
+    fixedSquare+=fixedError*fixedError
+    romSquare+=romError*romError
+    fixedPeak=Math.max(fixedPeak,Math.abs(fixedError))
+    romPeak=Math.max(romPeak,Math.abs(romError))
+    disagreements+=Number(fixedResult.word!==romWord)
+    fixedSaturated+=Number(fixedResult.saturated)
+    romSaturated+=Number(romWord!==romRounded)
+  }
+  const romStorageBits=fixed.size*fixed.outputWidth
+  const weightedStorageBits=(fixed.bits+1)*fixed.coefficientWidth
+  return {codes:fixed.size,fixedRms:Math.sqrt(fixedSquare/fixed.size),fixedPeak,
+    romRms:Math.sqrt(romSquare/fixed.size),romPeak,disagreements,fixedSaturated,romSaturated,
+    romStorageBits,weightedStorageBits,storageReduction:romStorageBits/weightedStorageBits,
+    signedTerms:fixed.bits+1}
+}
+
+return {createFixed,correctCode,correctCodes,compareFixed}
+})()
+
+const module12=(()=>{
+const { check, convert, rng, transfer }=module0
+const { bound, fabricate, score }=module1
+const { probeEdges, probeTrim, verdict }=module9
+
+function inspect(lo,hi,limit,mark) {
+  let lower=0,upper=0,critical=0
+  const n=lo.length-1
+  if (mark) mark.fill(0)
+  for (let i=1;i<n;i++) lo[i]=Math.max(lo[i],lo[i-1])
+  for (let i=n-1;i>0;i--) hi[i]=Math.min(hi[i],hi[i+1])
+  for(let k=0;k<n;k++) {
+    check(lo[k]<=hi[k],'Empty interval at '+k)
+    const a=Math.max(0,lo[k+1]-hi[k]),b=hi[k+1]-lo[k]
+    lower=Math.max(lower,lo[k]-k,k-hi[k],1-b,a-1)
+    const inl=Math.max(k-lo[k],hi[k]-k),dnl=Math.max(1-a,b-1)
+    upper=Math.max(upper,inl,dnl)
+    if (mark && inl>limit) mark[k]=1
+    if (mark && dnl>limit) { mark[k]=1; mark[k+1]=1 }
+    if (Math.max(inl,dnl)>limit) critical++
+  }
+  return {lower,upper,critical,decision:verdict({lower,upper},limit)}
+}
+
+// The trim is locked. Adapt voltage queries only, never the limit or trim.
+// Every observation is a hard bound, so stopping on a conclusive enclosure
+// needs no independence assumption or repeated-testing correction.
+function refine(initial,read,limit,fraction,epsilon,rounds=8,record=false) {
+  bound(fraction,0,10,'Fine fractional bits',true)
+  bound(epsilon,0,1,'Input error')
+  bound(rounds,1,32,'Rounds',true)
+  const lo=initial.lo.slice(),hi=initial.hi.slice(),n=lo.length-1
+  const mark=new Uint8Array(n+1), scale=2**fraction
+  const history=[], capture=record?{codes:[],inputs:[]}:null
+  let probes=0
+  for (let j=0;j<=rounds;j++) {
+    const state=inspect(lo,hi,limit,mark)
+    history.push({round:j,probes,...state})
+    if (state.decision!=='unresolved' || j===rounds) break
+    const before=probes
+    for (let k=1;k<n;k++) {
+      if (!mark[k]) continue
+      const v=Math.round(scale*(hi[k]+lo[k])/2)/scale
+      if (v-epsilon<=lo[k] || v+epsilon>=hi[k]) continue
+      const code=bound(read(v),0,n-1,'Output code',true)
+      if (record) { capture.codes.push(code);capture.inputs.push(v) }
+      probes++
+      if (code) hi[code]=Math.min(hi[code],v+epsilon)
+      if (code<n-1) lo[code+1]=Math.max(lo[code+1],v-epsilon)
+    }
+    if (probes===before) break
+  }
+  return {lo,hi,probes,history,capture,...history.at(-1)}
+}
+
+function retest(die,settings,seed,record=false) {
+  const {limit,epsilon,fraction}=settings
+  const fine=Math.max(7,fraction)
+  const initial=probeTrim(die,{...settings,seed,record,audit:false})
+  const trim=die.trim.slice()
+  trim[0]=initial.choice.x; trim[1]=initial.choice.y
+  const {adc}=fabricate({...die,trim})
+  function reader(delta) {
+    const {uniform}=rng((seed+delta)>>>0)
+    return x=>convert(adc,x+epsilon*(2*uniform()-1))
+  }
+  const focused=refine(initial.verification,reader(163),limit,fine,epsilon,8,record)
+  const full=probeEdges(adc.size,reader(164),fine,epsilon)
+  const combined=inspect(full.lo.map((v,i)=>Math.max(initial.verification.lo[i],v)),
+    full.hi.map((v,i)=>Math.min(initial.verification.hi[i],v)),limit)
+  const truth=transfer(adc), actual=score(truth)
+  for(const result of [initial.verification,focused,full,combined]) {
+    check(actual>=result.lower-1e-9 && actual<=result.upper+1e-9,'Score enclosure failed')
+    if(result.lo) for(let i=0;i<=adc.size;i++) {
+      check(truth.edges[i]>=result.lo[i]-1e-9 && truth.edges[i]<=result.hi[i]+1e-9,'Edge enclosure failed')
+    }
+  }
+  return {initial,focused,combined,fullCalls:full.calls,fine,actual,trim}
+}
+
+return {refine,retest}
+})()
+
+const module13=(()=>{
+const { check }=module0
+
+// Are all the edge intervals simultaneously compatible with one monotone
+// transfer whose absolute INL and DNL are at most t? Propagate the feasible
+// residual interval one code at a time, then recover a concrete witness.
+function validate(bounds) {
+  const {lo,hi}=bounds,n=lo.length-1
+  check(Number.isInteger(n) && n>0 && hi.length===lo.length,'Expected paired bounds')
+  check(lo[0]===0 && hi[0]===0 && lo[n]===n && hi[n]===n,'Expected fixed endpoints')
+  for(let i=1;i<n;i++) {
+    check(Number.isFinite(lo[i]) && Number.isFinite(hi[i]) && lo[i]>=0 && lo[i]<=hi[i] && hi[i]<=n,'Invalid edge '+i)
+  }
+}
+
+function fitEnvelope(bounds,t) {
+  validate(bounds)
+  return propagate(bounds,t)
+}
+
+function propagate({lo,hi},t) {
+  const n=lo.length-1
+  check(t>=0 && Number.isFinite(t),'Expected finite limit')
+  const left=new Float64Array(n+1),right=new Float64Array(n+1)
+  for (let k=1;k<=n;k++) {
+    left[k]=Math.max(lo[k]-k,-t,left[k-1]-Math.min(1,t))
+    right[k]=Math.min(hi[k]-k,t,right[k-1]+t)
+    if (left[k]>right[k]) return {feasible:false,conflict:k,gap:left[k]-right[k]}
+  }
+  const edges=new Float64Array(n+1)
+  edges[n]=n
+  let residual=0
+  for(let k=n-1;k>=0;k--) {
+    residual=Math.max(left[k],Math.min(right[k],residual))
+    edges[k]=k+residual
+  }
+  return {feasible:true,edges}
+}
+
+function bestEnvelope(bounds) {
+  validate(bounds)
+  let low=bounds.lower,high=bounds.upper
+  check(Number.isFinite(low) && Number.isFinite(high) && low>=0 && low<=high,'Invalid score bounds')
+  const exact=propagate(bounds,low)
+  if(exact.feasible) return {low,high:low,edges:exact.edges}
+  for (let i=0;i<48;i++) {
+    const t=(low+high)/2
+    if (t===low || t===high) break
+    if (propagate(bounds,t).feasible) high=t
+    else low=t
+  }
+  const fit=propagate(bounds,high)
+  check(fit.feasible,'No monotone envelope')
+  return {low,high,edges:fit.edges}
+}
+
+return {fitEnvelope,bestEnvelope}
+})()
+
+const module14=(()=>{
+const { train, csv }=module3
+const { assess, probeTrim, verdict }=module9
+const { runApertureSweep, findEnobDrop }=module10
+const { createFixed, compareFixed }=module11
+const { check }=module0
+const { retest }=module12
+const { bestEnvelope }=module13
+
+function measure(p) {
+  return probeTrim(p.die,{...p.probe,seed:p.test.seed})
+}
+function refineReport(p) {
+  const {initial,focused,combined,fullCalls,fine,actual,trim}=retest(p.die,p.probe,p.test.seed,true)
+  const {history,decision,probes,capture}=focused
+  return {project:p,trim,initial:compactProbe(initial),fine,decision,history,probes,capture,combined,fullCalls,actual}
+}
+function refinedCsv(p) {
+  const {initial,focused}=retest(p.die,p.probe,p.test.seed,true)
+  const coarse=initial.verification.log,extra=focused.capture
+  return csv(['code','inputLsb'],[coarse.codes.concat(extra.codes),coarse.inputs.concat(extra.inputs)])
+}
+function replay(p,record) {
+  const size=2**p.die.bits
+  const upper=new Float64Array(size).fill(Infinity)
+  const lower=new Float64Array(size).fill(-Infinity)
+  for(let i=0;i<record.codes.length;i++) {
+    const code=record.codes[i],x=record.values[i]
+    upper[code]=Math.min(upper[code],x+p.probe.epsilon)
+    lower[code]=Math.max(lower[code],x-p.probe.epsilon)
+  }
+  let last=-Infinity
+  for(let i=0;i<size;i++) {
+    check(last<upper[i],'Inconsistent code order under the stated error bound')
+    last=Math.max(last,lower[i])
+  }
+  const verification=assess(2**p.die.bits,record.codes,record.values,p.probe.epsilon)
+  return {source:'external-replay',acquisitionVerified:false,decision:verdict(verification,p.probe.limit),calls:record.codes.length,verification}
+}
+function compactProbe(result) {
+  const {lo,hi,log,...verification}=result.verification
+  return {...result,verification,minimumScore:bestEnvelope(result.verification).high}
+}
+function verificationCsv(result) {
+  const {codes,inputs}=result.verification.log
+  return csv(['code','inputLsb'],[codes,inputs])
+}
+function limitsCsv(r) {
+  const {lo,hi}=r.verification
+  const codes=Array.from({length:lo.length-1},(_,i)=>i)
+  return csv(['code','minLeft','maxLeft','minRight','maxRight','minDnl','maxDnl','minInl','maxInl'],
+    [codes,lo.slice(0,-1),hi.slice(0,-1),lo.slice(1),hi.slice(1),
+      codes.map(i=>Math.max(0,lo[i+1]-hi[i])-1),codes.map(i=>hi[i+1]-lo[i]-1),
+      codes.map(i=>lo[i]-i),codes.map(i=>hi[i]-i)])
+}
+function fixedTest(p,adc,model=null,precision=12) {
+  const {coefficients}=model || train(adc,(p.test.seed+1)>>>0)
+  const fixed=createFixed(adc.bits,coefficients,{coefficientWidth:24,coefficientFractionBits:precision})
+  return {fixed,metrics:compareFixed(coefficients,fixed)}
+}
+
+function sweepTest(p,adc,variable='jitterRms') {
+  const f=p.fft, length=Math.min(f.length,4096)
+  const values={
+    requestedFrequency:Array.from({length:10},(_,i)=>f.sampleRate*(i+1)*.045),
+    comparatorNoiseRms:[0,.05,.1,.15,.2,.3,.4,.6,.8,1,1.5,2],
+    jitterRms:[0,50,100,200,500,1000,2000,5000,10000,20000,50000,100000].map(x=>x*1e-12)
+  }[variable]
+  const q=runApertureSweep(adc,{length,sampleRate:f.sampleRate,requestedFrequency:f.cycles*f.sampleRate/f.length,
+    amplitude:adc.size*f.amplitudePct/200,phase:.31,repetitions:6,seed:(p.test.seed+4)>>>0,jitterRms:f.jitterPs*1e-12,
+    comparatorNoiseRms:f.noise,centers:train(adc,(p.test.seed+1)>>>0).lut,window:'rectangular',variable,values})
+  const threshold=findEnobDrop(q.points,{dropBits:1,reconstruction:'calibrated'})
+  return {...q,threshold}
+}
+
+return {measure,refineReport,refinedCsv,replay,compactProbe,verificationCsv,limitsCsv,fixedTest,sweepTest}
+})()
+
+const module15=(()=>{
+const { check }=module0
+
+// k labels the interval before the carry to word k+1. Exclude the
+// endpoint codes and absent readings. Never impute an unseen bit class.
+function carryGroups(dnl) {
+  const size=dnl.length, bits=Math.log2(size)
+  check(Number.isInteger(bits) && bits>=3 && bits<=14,'Invalid DNL record length')
+  const groups=Array.from({length:bits},(_,bit)=>({bit,count:0,sum:0,squares:0,quarters:Array.from({length:4},()=>({count:0,sum:0,squares:0}))}))
+  let count=0
+  for(let k=1;k<size-1;k++) {
+    const y=dnl[k]
+    if(y===null) continue
+    check(Number.isFinite(y) && y>=-1 && y<=size-1,'Invalid DNL reading')
+    const carry=31-Math.clz32((k+1)&-(k+1))
+    const group=groups[carry], q=group.quarters[Math.floor(4*k/size)]
+    for(const row of [group,q]) {
+      row.sum+=y; row.squares+=y*y; row.count++
+    }
+    count++
+  }
+  check(count>0,'No interior readings')
+  return {bits,count,groups}
+}
+
+function carryReport(data) {
+  const {bits,count,groups}=data
+  const folds=[]
+  let squared=0, baseline=0, held=0
+  for (let i=0;i<4;i++) {
+    let error=0, zero=0, n=0, skipped=0
+    for (const g of groups) {
+      const out=g.quarters[i], training=g.count-out.count
+      if (!training) { skipped+=out.count; continue }
+      const prediction=(g.sum-out.sum)/training
+      error+=Math.max(0,out.squares-2*prediction*out.sum+out.count*prediction**2)
+      zero+=out.squares
+      n+=out.count
+    }
+    folds.push({quarter:i+1,count:n,skipped,rms:n?Math.sqrt(error/n):null,zero:n?Math.sqrt(zero/n):null})
+    held+=n; squared+=error; baseline+=zero
+  }
+  const rows=groups.map(g=>({bit:g.bit,count:g.count,mean:g.count?g.sum/g.count:null,
+    sd:g.count?Math.sqrt(Math.max(0,g.squares/g.count-(g.sum/g.count)**2)):null,
+    regions:g.quarters.map(q=>q.count?q.sum/q.count:null)}))
+  const peak=rows.reduce((a,b)=>Math.abs(b.mean)>Math.abs(a.mean)?b:a,rows.find(r=>r.count))
+  return {bits,count,held,folds,rows,peak,rms:held?Math.sqrt(squared/held):null,zero:held?Math.sqrt(baseline/held):null}
+}
+
+return {carryGroups,carryReport}
+})()
+
+const module16=(()=>{
+const pico = {
+  "url": "https://pico-adc.markomo.me/INL-DNL/",
+  "sha256": "f45dda576e827af1215f90dd442294fd225cb9d01d9823f658dca2adc64ac935",
+  "bits": 12,
+  "count": 4093,
+  "groups": [
+    {
+      "bit": 0,
+      "count": 2046,
+      "sum": 137.03239897844782,
+      "squares": 13.358556519600077,
+      "quarters": [
+        {
+          "count": 511,
+          "sum": 33.20537740703229,
+          "squares": 2.538332225392468
+        },
+        {
+          "count": 512,
+          "sum": 33.07392474256536,
+          "squares": 3.7372446717065517
+        },
+        {
+          "count": 512,
+          "sum": 35.05319363754189,
+          "squares": 3.2054067661555417
+        },
+        {
+          "count": 511,
+          "sum": 35.69990319130827,
+          "squares": 3.877572856345516
+        }
+      ]
+    },
+    {
+      "bit": 1,
+      "count": 1024,
+      "sum": 119.32266268741782,
+      "squares": 14.76658972884591,
+      "quarters": [
+        {
+          "count": 256,
+          "sum": 25.67542410277492,
+          "squares": 2.7213701713654666
+        },
+        {
+          "count": 256,
+          "sum": 28.24698411241201,
+          "squares": 3.3267331405234604
+        },
+        {
+          "count": 256,
+          "sum": 31.54752109292594,
+          "squares": 4.0374270947719255
+        },
+        {
+          "count": 256,
+          "sum": 33.85273337930495,
+          "squares": 4.681059322185057
+        }
+      ]
+    },
+    {
+      "bit": 2,
+      "count": 512,
+      "sum": 33.87980419600364,
+      "squares": 2.799999447109121,
+      "quarters": [
+        {
+          "count": 128,
+          "sum": 12.18239048695133,
+          "squares": 1.2366104944994019
+        },
+        {
+          "count": 128,
+          "sum": 9.589291408385073,
+          "squares": 0.8057915441245942
+        },
+        {
+          "count": 128,
+          "sum": 7.203757303262031,
+          "squares": 0.501907969839692
+        },
+        {
+          "count": 128,
+          "sum": 4.904364997405206,
+          "squares": 0.2556894386454327
+        }
+      ]
+    },
+    {
+      "bit": 3,
+      "count": 256,
+      "sum": -187.31603564256176,
+      "squares": 137.16594695825017,
+      "quarters": [
+        {
+          "count": 64,
+          "sum": -45.35763897260261,
+          "squares": 32.15425823920544
+        },
+        {
+          "count": 64,
+          "sum": -46.52215901556356,
+          "squares": 33.82917899636
+        },
+        {
+          "count": 64,
+          "sum": -47.24999737548898,
+          "squares": 34.893377836697326
+        },
+        {
+          "count": 64,
+          "sum": -48.186240278906595,
+          "squares": 36.289131885987416
+        }
+      ]
+    },
+    {
+      "bit": 4,
+      "count": 128,
+      "sum": -61.89621043896973,
+      "squares": 29.975820689515338,
+      "quarters": [
+        {
+          "count": 32,
+          "sum": -15.846620691693664,
+          "squares": 7.856457962592871
+        },
+        {
+          "count": 32,
+          "sum": -15.610724232514675,
+          "squares": 7.626216603614493
+        },
+        {
+          "count": 32,
+          "sum": -15.419136070572252,
+          "squares": 7.436893426848126
+        },
+        {
+          "count": 32,
+          "sum": -15.01972944418914,
+          "squares": 7.056252696459847
+        }
+      ]
+    },
+    {
+      "bit": 5,
+      "count": 64,
+      "sum": -35.734054525511446,
+      "squares": 19.98055314398432,
+      "quarters": [
+        {
+          "count": 16,
+          "sum": -8.889229644552358,
+          "squares": 4.94471389058476
+        },
+        {
+          "count": 16,
+          "sum": -8.900049995823537,
+          "squares": 4.957386973500482
+        },
+        {
+          "count": 16,
+          "sum": -9.10359677576553,
+          "squares": 5.185617208823781
+        },
+        {
+          "count": 16,
+          "sum": -8.841178109370018,
+          "squares": 4.892835071075298
+        }
+      ]
+    },
+    {
+      "bit": 6,
+      "count": 32,
+      "sum": -22.28346962474495,
+      "squares": 15.537724965991174,
+      "quarters": [
+        {
+          "count": 8,
+          "sum": -5.354481459998583,
+          "squares": 3.585556991916834
+        },
+        {
+          "count": 8,
+          "sum": -5.5457853680559595,
+          "squares": 3.846062045425616
+        },
+        {
+          "count": 8,
+          "sum": -5.628118440364386,
+          "squares": 3.965074011886144
+        },
+        {
+          "count": 8,
+          "sum": -5.75508435632602,
+          "squares": 4.1410319167625795
+        }
+      ]
+    },
+    {
+      "bit": 7,
+      "count": 16,
+      "sum": -14.545282305243328,
+      "squares": 13.224842251291843,
+      "quarters": [
+        {
+          "count": 4,
+          "sum": -3.6071929834939995,
+          "squares": 3.2532301779332586
+        },
+        {
+          "count": 4,
+          "sum": -3.636343476845016,
+          "squares": 3.306459772551079
+        },
+        {
+          "count": 4,
+          "sum": -3.6514662360327983,
+          "squares": 3.333634560060072
+        },
+        {
+          "count": 4,
+          "sum": -3.650279608871513,
+          "squares": 3.331517740747434
+        }
+      ]
+    },
+    {
+      "bit": 8,
+      "count": 8,
+      "sum": -0.8749835563860504,
+      "squares": 0.10932598637682066,
+      "quarters": [
+        {
+          "count": 2,
+          "sum": -0.21351166565336022,
+          "squares": 0.03159048477046469
+        },
+        {
+          "count": 2,
+          "sum": -0.17835514957156884,
+          "squares": 0.016928336395618564
+        },
+        {
+          "count": 2,
+          "sum": -0.23607733824175747,
+          "squares": 0.028057688523897326
+        },
+        {
+          "count": 2,
+          "sum": -0.24703940291936388,
+          "squares": 0.032749476686840084
+        }
+      ]
+    },
+    {
+      "bit": 9,
+      "count": 4,
+      "sum": 34.20633028377472,
+      "squares": 293.3516699713334,
+      "quarters": [
+        {
+          "count": 1,
+          "sum": 8.904343828331694,
+          "squares": 79.28733901314872
+        },
+        {
+          "count": 1,
+          "sum": 8.66839832206083,
+          "squares": 75.141129469907
+        },
+        {
+          "count": 1,
+          "sum": 7.775926988389436,
+          "squares": 60.465040528763204
+        },
+        {
+          "count": 1,
+          "sum": 8.857661144992763,
+          "squares": 78.4581609595145
+        }
+      ]
+    },
+    {
+      "bit": 10,
+      "count": 2,
+      "sum": -1.448183084289664,
+      "squares": 1.0493137021117511,
+      "quarters": [
+        {
+          "count": 1,
+          "sum": -0.7054290222133073,
+          "squares": 0.49763010538082275
+        },
+        {
+          "count": 0,
+          "sum": 0.0,
+          "squares": 0.0
+        },
+        {
+          "count": 1,
+          "sum": -0.7427540620763567,
+          "squares": 0.5516835967309284
+        },
+        {
+          "count": 0,
+          "sum": 0.0,
+          "squares": 0.0
+        }
+      ]
+    },
+    {
+      "bit": 11,
+      "count": 1,
+      "sum": -1.0,
+      "squares": 1.0,
+      "quarters": [
+        {
+          "count": 0,
+          "sum": 0.0,
+          "squares": 0.0
+        },
+        {
+          "count": 1,
+          "sum": -1.0,
+          "squares": 1.0
+        },
+        {
+          "count": 0,
+          "sum": 0.0,
+          "squares": 0.0
+        },
+        {
+          "count": 0,
+          "sum": 0.0,
+          "squares": 0.0
+        }
+      ]
+    }
+  ],
+  "checkRms": 0.04331839831170664
+}
+
+return {pico}
+})()
+
+const module17=(()=>{
+const trace = [{"cycle":1,"reset":1,"start":0,"compare":0,"busy":0,"valid":0,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":2,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":3,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":4,"reset":1,"start":1,"compare":1,"busy":0,"valid":0,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":5,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":6,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":7,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":640,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":8,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":576,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":9,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":544,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":10,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":528,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":11,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":520,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":12,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":516,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":13,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":514,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":14,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":513,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":15,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":512,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":16,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":512,"fixedReady":1,"fixedWord":32657,"romReady":1,"romWord":32657},{"cycle":17,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":18,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":128,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":19,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":64,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":20,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":32,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":21,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":16,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":22,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":8,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":23,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":4,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":24,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":2,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":25,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":1,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":26,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":27,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":1,"fixedWord":31,"romReady":1,"romWord":31},{"cycle":28,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":29,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":896,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":30,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":960,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":31,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":992,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":32,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1008,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":33,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1016,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":34,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1020,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":35,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1022,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":36,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":1023,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":37,"reset":0,"start":0,"compare":1,"busy":0,"valid":1,"trial":1023,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":38,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":1023,"fixedReady":1,"fixedWord":65503,"romReady":1,"romWord":65503},{"cycle":39,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":40,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":41,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":448,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":42,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":416,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":43,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":432,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":44,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":440,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":45,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":436,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":46,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":434,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":47,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":435,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":48,"reset":0,"start":0,"compare":1,"busy":0,"valid":1,"trial":435,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":49,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":435,"fixedReady":1,"fixedWord":27988,"romReady":1,"romWord":27988},{"cycle":50,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":51,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":52,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":320,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":53,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":352,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":54,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":368,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":55,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":376,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":56,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":372,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":57,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":374,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":58,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":375,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":59,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":374,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":60,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":374,"fixedReady":1,"fixedWord":24054,"romReady":1,"romWord":24054},{"cycle":61,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":62,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":63,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":320,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":64,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":352,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":65,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":368,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0}]
+
+return {trace}
+})()
+
+const module18=(()=>{
+const layoutData = {"runs":4096,"first":160000,"steps":700000,"plans":[{"groups":[3,0,0,0,0,1,4,0,0,0,0,0,1,1,1,0,2,0,3,0,5,1,1,0,6,0,4,0,2,0,0,1,1,2,1,0,3,0,1,0,2,4,0,1,0,1,0,0,1,0,1,0,3,0,2,0,0,0,0,7,8,0,4,0,0,1,0,1,0,2,2,1,1,0,0,1,0,2,1,2,2,1,1,0,0,0,0,0,1,1,2,0,0,1,0,1,2,3,2,0,1,0,2,1,3,2,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,1,2,1,0,0,6,0,0,2,1,0,0,0,0,0,2,1,2,2,4,1,2,1,0,0,1,0,0,1,4,0,0,1,0,3,1,1,0,0,0,0,3,0,0,0,3,3,0,0,0,4,3,1,0,1,0,0,1,1,1,0,0,1,1,3,2,0,1,2,1,0,1,0,5,1,0,0,0,0,1,0,0,0,1,0,3,0,0,2,0,2,0,3,5,2,0,5,0,3,1,2,1,0,1,1,1,4,0,0,1,0,1,0,0,0,0,1,2,0,2,0,0,2,1,0,2,0,1,3,0,2,0,0,0,0],"seed":161936,"penalty":0,"cuts":1344,"loss":0.00963119138032198},{"groups":[0,1,1,1,5,2,2,2,1,1,2,0,3,1,1,1,0,1,4,0,1,1,3,2,2,0,2,0,2,1,3,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,2,0,0,0,0,1,1,0,0,0,0,0,1,1,7,0,0,0,0,0,0,2,2,0,0,1,3,3,2,3,0,0,1,2,4,1,0,3,1,1,0,0,0,0,0,2,0,1,1,1,0,0,0,0,5,1,1,4,0,0,2,2,2,2,1,1,0,1,0,1,1,1,1,4,0,0,1,0,3,3,6,1,0,6,3,3,2,0,1,0,0,0,5,1,1,1,1,4,3,0,3,1,1,0,0,0,0,0,0,1,1,2,1,4,0,1,1,1,0,0,0,0,0,0,0,1,1,1,0,0,1,1,0,2,0,0,0,0,0,0,1,1,1,1,0,4,0,0,0,8,2,2,0,1,1,0,0,3,3,1,1,1,0,0,0,2,1,1,2,0,0,2,0,0,0,0,0,2,2,0,0,0,0,2,2,2,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,5],"seed":161146,"penalty":0.0001,"cuts":1016,"loss":0.11246105499416591},{"groups":[1,0,2,1,1,1,3,5,3,2,2,3,1,1,4,1,0,0,1,1,1,1,1,1,2,2,2,3,3,1,4,0,0,0,0,4,1,1,1,1,2,2,5,6,1,1,1,0,1,0,0,0,3,3,1,1,0,2,2,8,7,1,3,0,0,0,0,0,0,0,1,1,2,2,2,2,1,1,6,0,0,0,0,0,0,0,1,1,3,2,2,2,1,1,4,0,0,0,0,0,0,0,1,1,1,1,2,2,3,1,1,0,0,0,0,0,0,4,1,1,1,1,2,2,3,1,1,0,0,0,0,0,0,4,1,1,1,1,2,3,3,1,1,0,0,0,0,0,0,0,0,5,3,0,1,4,3,2,5,0,0,0,0,0,0,0,0,0,0,0,0,4,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,2,0,0,0,0,2,2,0,0,0,0,0,3,1,1,1,2,0,0,0,0,2,2,0,0,0,0,0,1,1,1,1],"seed":162459,"penalty":0.01,"cuts":604,"loss":6.12098587859422},{"groups":[0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,2,2,2,2,0,0,5,1,1,0,0,0,0,0,0,1,2,2,2,2,2,7,1,1,1,0,0,0,0,0,0,1,2,2,2,2,2,8,1,4,4,0,0,0,0,0,0,1,2,2,2,2,2,3,3,4,4,0,0,0,0,0,0,1,4,4,2,2,3,3,3,3,6,5,0,0,0,0,0,1,3,3,1,1,3,3,3,3,2,2,2,0,0,0,0,0,3,3,1,1,1,1,1,1,1,2,4,0,0,0,0,0,3,3,1,1,1,1,1,1,1,1,1,0,0,0,0,2,6,5,1,1,1,1,1,1,1,1,1,0,0,2,2,2,0,5,1,1,1,1,1,1,1,1,1,0,0,2,2,2],"seed":164074,"penalty":0.1,"cuts":412,"loss":42.11718525066972},{"groups":[0,0,0,0,0,3,3,3,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,7,4,1,1,1,1,1,1,1,1,0,0,0,0,0,0,4,4,0,0,0,0,0,0,0,0,6,5,5,8,2,2,4,4,0,0,0,0,0,0,0,0,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,4,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,4,4,3,3,3,3,3,3,0,0,0,0,0,0,0,6],"seed":163229,"penalty":1,"cuts":296,"loss":302.2213065493852},{"groups":[0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,6,6,1,1,1,1,1,1,1,1,7,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,2,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,8,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,3,3,3,3,3,2,2,2,0,0,0,0,0,0,0,0,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,0,4,4,4,3,3,3,0,0,0,0,0,0,0,0,0,0,4,4,4,4,3,3,0,0,0,0,0,0,0,0,0,4],"seed":161142,"penalty":10,"cuts":272,"loss":2817.059595169965}],"report":{"first":5160001,"total":65536,"limit":0.75,"cases":[{"setting":{"name":"random","sigma":1.2,"slope":0,"bow":0,"twist":0,"quartic":0},"rows":[{"key":"packed","cuts":165,"pass":61820,"missing":328,"onlyWoven":3502,"onlyThis":3357,"mean":0.4063606991825629,"p95":0.7691512899337454,"max":1.844041748324969},{"key":"mirror","cuts":298,"pass":61801,"missing":312,"onlyWoven":3531,"onlyThis":3367,"mean":0.40620685711983306,"p95":0.7691824930318489,"max":1.580659616433877},{"key":"woven","cuts":1054,"pass":61965,"missing":290,"onlyWoven":0,"onlyThis":0,"mean":0.40494038453864634,"p95":0.762766672645796,"max":1.5768388982344277},{"key":"rot0","cuts":1344,"pass":61840,"missing":264,"onlyWoven":3503,"onlyThis":3378,"mean":0.40690401228603573,"p95":0.7675986467997973,"max":1.5550303589844816},{"key":"rot0.0001","cuts":1016,"pass":61843,"missing":282,"onlyWoven":3460,"onlyThis":3338,"mean":0.4058536064160534,"p95":0.7686996425209713,"max":1.6340256654290215},{"key":"rot0.01","cuts":604,"pass":61883,"missing":304,"onlyWoven":3453,"onlyThis":3371,"mean":0.40523118398387475,"p95":0.7686415022149049,"max":1.566715836780702},{"key":"rot0.1","cuts":412,"pass":61838,"missing":326,"onlyWoven":3491,"onlyThis":3364,"mean":0.405613131034172,"p95":0.768304961736419,"max":1.560908623467924},{"key":"rot1","cuts":296,"pass":61805,"missing":304,"onlyWoven":3516,"onlyThis":3356,"mean":0.4069054607881082,"p95":0.7702674705094523,"max":1.4844879077032829},{"key":"rot10","cuts":272,"pass":61820,"missing":284,"onlyWoven":3524,"onlyThis":3379,"mean":0.4071982320467591,"p95":0.7689838801495057,"max":1.6115909739021959}]},{"setting":{"name":"gradient","sigma":1.2,"slope":0.8,"bow":0.6,"twist":0,"quartic":0},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":65536,"onlyWoven":61961,"onlyThis":0,"mean":2.071411168308748,"p95":2.3695259559161173,"max":2.8486674070040863},{"key":"mirror","cuts":298,"pass":1276,"missing":0,"onlyWoven":60745,"onlyThis":60,"mean":1.5376914947384637,"p95":2.16919604964653,"max":3.1185661701348977},{"key":"woven","cuts":1054,"pass":61961,"missing":285,"onlyWoven":0,"onlyThis":0,"mean":0.4223208059288183,"p95":0.7627902941747493,"max":1.5787287855458771},{"key":"rot0","cuts":1344,"pass":61847,"missing":262,"onlyWoven":3491,"onlyThis":3377,"mean":0.4069450177432925,"p95":0.7676325312776271,"max":1.5567337014381906},{"key":"rot0.0001","cuts":1016,"pass":61835,"missing":265,"onlyWoven":3461,"onlyThis":3335,"mean":0.4063297786072988,"p95":0.7693390019467756,"max":1.6402245516831044},{"key":"rot0.01","cuts":604,"pass":61880,"missing":303,"onlyWoven":3455,"onlyThis":3374,"mean":0.405291114303998,"p95":0.7688119853174271,"max":1.568356019656619},{"key":"rot0.1","cuts":412,"pass":61844,"missing":318,"onlyWoven":3487,"onlyThis":3370,"mean":0.4059609811775029,"p95":0.7677900993741105,"max":1.5656925737028473},{"key":"rot1","cuts":296,"pass":61781,"missing":253,"onlyWoven":3538,"onlyThis":3358,"mean":0.40783770905126093,"p95":0.771141971367598,"max":1.5041505587956863},{"key":"rot10","cuts":272,"pass":61829,"missing":335,"onlyWoven":3514,"onlyThis":3382,"mean":0.40966290774495423,"p95":0.76955590688965,"max":1.594624439204722}]},{"setting":{"name":"mixed","sigma":1.2,"slope":0.8,"bow":0.6,"twist":4,"quartic":2},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":65536,"onlyWoven":28998,"onlyThis":0,"mean":2.8780270564447874,"p95":3.1516216218412865,"max":3.6495142814339943},{"key":"mirror","cuts":298,"pass":0,"missing":0,"onlyWoven":28998,"onlyThis":0,"mean":5.375783620765965,"p95":6.007922842808682,"max":6.957035797275523},{"key":"woven","cuts":1054,"pass":28998,"missing":1,"onlyWoven":0,"onlyThis":0,"mean":0.8138581545360175,"p95":1.2913572238065285,"max":2.226905650121978},{"key":"rot0","cuts":1344,"pass":61826,"missing":278,"onlyWoven":1605,"onlyThis":34433,"mean":0.4078783488934896,"p95":0.7683697285127096,"max":1.5502982485229495},{"key":"rot0.0001","cuts":1016,"pass":61848,"missing":282,"onlyWoven":1570,"onlyThis":34420,"mean":0.40709942785607645,"p95":0.7680679471832832,"max":1.6332673338723112},{"key":"rot0.01","cuts":604,"pass":61852,"missing":325,"onlyWoven":1615,"onlyThis":34469,"mean":0.4068972486576006,"p95":0.7685074851875129,"max":1.5572136984512213},{"key":"rot0.1","cuts":412,"pass":61821,"missing":353,"onlyWoven":1587,"onlyThis":34410,"mean":0.4092914141409345,"p95":0.7685292759557001,"max":1.5515922077193522},{"key":"rot1","cuts":296,"pass":61713,"missing":380,"onlyWoven":1698,"onlyThis":34413,"mean":0.41284576379613636,"p95":0.7717084065596964,"max":1.4565441183399912},{"key":"rot10","cuts":272,"pass":61735,"missing":371,"onlyWoven":1702,"onlyThis":34439,"mean":0.4605072327897046,"p95":0.772283625048459,"max":1.58394651212069}]},{"setting":{"name":"reverse","sigma":1.2,"slope":-0.8,"bow":-0.6,"twist":4,"quartic":-2},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":0,"onlyWoven":0,"onlyThis":0,"mean":4.1444907261864,"p95":4.721579698334949,"max":5.936220845901687},{"key":"mirror","cuts":298,"pass":0,"missing":65536,"onlyWoven":0,"onlyThis":0,"mean":2.739413952058566,"p95":3.0541652160931676,"max":3.6087523485678616},{"key":"woven","cuts":1054,"pass":0,"missing":1,"onlyWoven":0,"onlyThis":0,"mean":1.3888377807755483,"p95":1.5421497393758727,"max":2.203851782639049},{"key":"rot0","cuts":1344,"pass":61803,"missing":286,"onlyWoven":0,"onlyThis":61803,"mean":0.4080690516916416,"p95":0.7689391747664445,"max":1.546088848835268},{"key":"rot0.0001","cuts":1016,"pass":61829,"missing":312,"onlyWoven":0,"onlyThis":61829,"mean":0.40758673287342667,"p95":0.7687102785184265,"max":1.6211214643115},{"key":"rot0.01","cuts":604,"pass":61852,"missing":325,"onlyWoven":0,"onlyThis":61852,"mean":0.40728899780012967,"p95":0.7687128509796253,"max":1.5586445871579713},{"key":"rot0.1","cuts":412,"pass":61813,"missing":364,"onlyWoven":0,"onlyThis":61813,"mean":0.4105594569311885,"p95":0.7692135560969007,"max":1.545601765949641},{"key":"rot1","cuts":296,"pass":61804,"missing":301,"onlyWoven":0,"onlyThis":61804,"mean":0.4132220672332636,"p95":0.769861229377625,"max":1.4870328035664784},{"key":"rot10","cuts":272,"pass":61748,"missing":258,"onlyWoven":0,"onlyThis":61748,"mean":0.4628437251820745,"p95":0.7715645009041054,"max":1.6263464935785805}]}]}}
+
+return {layoutData}
+})()
+
+const module19=(()=>{
+const { check, rng, compile, transfer }=module0
+const { mask, score }=module1
+
+// Work on the 16 x 16 upper left quadrant. Every orbit contains one site
+// from each quadrant and has vanishing x, y, xy and x²−y² moments.
+const side=32, n=1024
+function orbit(i) {
+  const x=i%16,y=i>>4
+  const a=y*side+x, b=x*side+(side-1-y)
+  return [a,b,n-1-a,n-1-b]
+}
+const orbits=Array.from({length:256},(_,i)=>orbit(i))
+const sites=Array.from({length:n},(_,i)=>{
+  const x=(i%side+.5)/16-1, y=((i>>5)+.5)/16-1
+  return {x,y,q:x*x+y*y,h:x**4+y**4}
+})
+const q0=sites.reduce((sum,a)=>sum+a.q,0)/n
+const h0=sites.reduce((sum,a)=>sum+a.h,0)/n
+const second=orbits.map(o=>4*(sites[o[0]].q-q0))
+const fourth=orbits.map(o=>4*(sites[o[0]].h-h0))
+const quadrant=new Uint16Array(n)
+orbits.forEach((o,i)=>o.forEach(k=>quadrant[k]=i))
+const links=orbits.map(()=>new Set())
+for (let i=0;i<n;i++) {
+  for(const j of [i+1,i+32]) if(j<n && (j!==i+1 || j%32)) {
+    const a=quadrant[i], b=quadrant[j]
+    if(a!==b) { links[a].add(b); links[b].add(a) }
+  }
+}
+const neighbors=links.map(set=>[...set])
+function expand(groups) {
+  check(groups.length===256,'Expected 256 rotation orbits')
+  const banks=new Uint8Array(n)
+  for (let i=0;i<256;i++) {
+    const g=groups[i], o=orbits[i]
+    for (let j=0;j<4;j++) banks[o[j]]=g===8?[8,9,8,10][j]:g
+  }
+  return banks
+}
+function describe(banks) {
+  check(banks.length===n,'Expected 32 × 32 mask')
+  let cuts=0
+  const sums=Array.from({length:11},()=>({cells:0,x:0,y:0,xy:0,q:0,h:0}))
+  for(let i=0;i<n;i++) {
+    const a=banks[i], g=sums[a]
+    check(g,'Invalid bank')
+    const {x,y,q,h}=sites[i]
+    g.cells++; g.x+=x; g.y+=y; g.xy+=x*y; g.q+=q-q0; g.h+=h-h0
+    if (i%32 && banks[i-1]!==a) cuts++
+    if (i>=32 && banks[i-32]!==a) cuts++
+  }
+  check(sums.every((g,i)=>g.cells===(i===10?1:512>>i)),'Wrong capacitance per bank')
+  const moments=sums.slice(0,8).reduce((sum,g)=>sum+g.q*g.q+g.h*g.h,0)
+  return {cuts,moments,sums}
+}
+function optimize(seed,penalty,steps) {
+  check(Number.isInteger(steps) && steps>=1000 && steps<=2000000 && Number.isFinite(penalty) && penalty>=0,'Invalid search settings')
+  const {uniform}=rng(seed), pick=()=>Math.floor(uniform()*256)
+  const groups=new Uint8Array(256)
+  let pos=0
+  for(let g=0;g<=8;g++) for(let k=0;k<Math.max(1,128>>g);k++) groups[pos++]=g
+  for(let i=255;i>0;i--) {
+    const j=Math.floor(uniform()*(i+1))
+    const a=groups[i]; groups[i]=groups[j];groups[j]=a
+  }
+  const q=new Float64Array(9), h=new Float64Array(9)
+  for(let k=0;k<256;k++) { q[groups[k]]+=second[k]; h[groups[k]]+=fourth[k] }
+  function cost(g,a,b) { return (g>=7 ? .125 : 1)*(a*a+b*b) }
+  function local(i,j,a,b) {
+    let delta=i===255 ? Number(b===8)-Number(a===8) : 0
+    for(const k of neighbors[i]) if(k!==j) delta+=Number(groups[k]===a)-Number(groups[k]===b)
+    return delta
+  }
+  let temperature=4+4*penalty, decay=Math.exp(Math.log(.00001/temperature)/steps)
+  for(let it=0;it<steps;it++) {
+    temperature*=decay
+    const i=pick(),j=pick(),a=groups[i],b=groups[j]
+    if(a===b) continue
+    const dq=second[j]-second[i],dh=fourth[j]-fourth[i]
+    let change=cost(a,q[a]+dq,h[a]+dh)+cost(b,q[b]-dq,h[b]-dh)-cost(a,q[a],h[a])-cost(b,q[b],h[b])
+    if(penalty) change+=penalty*4*(local(i,j,a,b)+local(j,i,b,a))
+    if (change<=0 || uniform()<Math.exp(-change/temperature)) {
+      groups[i]=b; groups[j]=a
+      q[a]+=dq; q[b]-=dq; h[a]+=dh; h[b]-=dh
+    }
+  }
+  const banks=expand(groups)
+  const {cuts,moments,sums}=describe(banks)
+  const loss=cuts*penalty+q.reduce((v,x,g)=>v+cost(g,x,h[g]),0)
+  return {seed,penalty,steps,loss,cuts,moments,sums,groups:Array.from(groups)}
+}
+function field(seed,{sigma,slope,bow,twist,quartic}) {
+  const {normal}=rng(seed)
+  return Float64Array.from(sites,({x,y,q,h})=>1+(sigma*normal()+slope*y+bow*(q-q0)+twist*x*y+quartic*(h-h0))/100)
+}
+function layoutResult(banks,units) {
+  const caps=Array(11).fill(0)
+  for(let k=0;k<n;k++) caps[banks[k]]+=units[k]
+  const dummy=caps.pop()
+  const adc=compile({caps,dummy,memory:0,offset:0})
+  const t=transfer(adc)
+  return {score:score(t),missing:t.missing,peakDnl:t.peakDnl,peakInl:t.peakInl}
+}
+function comparePlacement(plans,seed,params) {
+  const all=['packed','mirror','woven'].map(layout=>({layout,banks:mask(10,layout).banks}))
+  for (const plan of plans) all.push({layout:'rot'+plan.penalty,banks:expand(plan.groups)})
+  const units=field(seed,params)
+  return all.map(({layout,banks})=>({layout,banks,...describe(banks),...layoutResult(banks,units)}))
+}
+
+return {expand,describe,optimize,field,layoutResult,comparePlacement}
+})()
+
+const module20=(()=>{
+const { check }=module0
+const { csv }=module3
+const { bestEnvelope }=module13
+const { replay }=module14
+
+// Plan a simultaneous batch. Do not consult the simulated die, use previous
+// answers for a different trim or invent output codes for missing readings.
+function schedule(p,result) {
+  const {epsilon,limit,fraction}=p.probe
+  const bits=Math.max(7,fraction), grid=2**bits
+  const {lo,hi}=result.verification, n=lo.length-1
+  check(n===2**p.die.bits,'Capture resolution mismatch')
+  const selected=new Set(), points=new Map()
+  if(result.decision==='unresolved') {
+    for(let i=0;i<n;i++) {
+      if(Math.max(i-lo[i],hi[i]-i)>limit) selected.add(i)
+      const min=Math.max(0,lo[i+1]-hi[i]), max=hi[i+1]-lo[i]
+      if(Math.max(1-min,max-1)>limit) {
+        selected.add(i)
+        selected.add(i+1)
+      }
+    }
+    selected.delete(0)
+    selected.delete(n)
+    for(const edge of selected) {
+      const inputLsb=Math.round(grid*(lo[edge]+hi[edge])/2)/grid
+      if(inputLsb-epsilon<=lo[edge] || inputLsb+epsilon>=hi[edge]) continue
+      if(!points.has(inputLsb)) points.set(inputLsb,[])
+      points.get(inputLsb).push(edge)
+    }
+  }
+  const queries=Array.from(points,([inputLsb,edges])=>({inputLsb,edges}))
+  return {bits,criticalEdges:selected.size,queries}
+}
+
+function requestsCsv(p,result) {
+  const {queries}=schedule(p,result)
+  return csv(['inputLsb','inputV','edgeCount'],[queries.map(q=>q.inputLsb),
+    queries.map(q=>q.inputLsb*p.vref/2**p.die.bits),queries.map(q=>q.edges.length)])
+}
+
+function combineReadings(p,prior,readings) {
+  const {queries}=schedule(p,replay(p,prior))
+  check(queries.length>0,'No readings requested')
+  const pending=new Set(queries.map(q=>q.inputLsb))
+  check(readings.codes.length===queries.length && readings.values.length===queries.length,'Expected one answer per requested input')
+  for(const x of readings.values) check(pending.delete(x),'Duplicate or unrequested input')
+  const codes=prior.codes.concat(readings.codes),values=prior.values.concat(readings.values)
+  check(codes.length<=400000,'Combined capture exceeds 400000 rows')
+  check(csv(['code','inputLsb'],[codes,values]).length<=8388608,'Combined capture exceeds 8 MiB')
+  const record={codes,values}
+  replay(p,record)
+  return record
+}
+
+function envelopeCsv(result) {
+  const {lo,hi}=result.verification
+  const {edges}=bestEnvelope(result.verification)
+  const indices=Array.from(edges.keys())
+  return csv(['edge','low','relaxedFit','high','residual'],[indices,lo,edges,hi,edges.map((x,i)=>x-i)])
+}
+
+return {schedule,requestsCsv,combineReadings,envelopeCsv}
+})()
+
+const module21=(()=>{
+const { preset }=module3
+const { fabricate, score, bound }=module1
+const { transfer, convert }=module0
+const { probeTrim, probeEdges, assess, verdict }=module9
+const { refine }=module12
+
+// Reproduce the first mirrored false pass after targeted measurements.
+// Freeze one record before varying the declared bound.
+function biasCapture() {
+  const p=preset('recover'), index=104
+  p.die.seed=2616001+index
+  p.test.seed=16000001+index*256
+  const {choice}=probeTrim(p.die,{...p.probe,seed:p.test.seed,record:false,audit:false})
+  p.die.trim.splice(0,2,choice.x,choice.y)
+  const {adc}=fabricate(p.die)
+  const bias=1/8
+  const read=x=>convert(adc,x+bias)
+  const {fraction,epsilon,limit}=p.probe
+  const scan=probeEdges(adc.size,read,fraction,epsilon,true)
+  const extra=refine(scan,read,limit,7,epsilon,8,true)
+  const log={codes:scan.log.codes.concat(extra.capture.codes),inputs:scan.log.inputs.concat(extra.capture.inputs)}
+  return {project:p,bias,actual:score(transfer(adc)),coarse:scan.calls,extra:extra.probes,log}
+}
+
+function biasReplay(capture,epsilon) {
+  bound(epsilon,0,1,'Reference bound')
+  const {project,log,actual,bias}=capture
+  const {lower,upper}=assess(2**project.die.bits,log.codes,log.inputs,epsilon)
+  return {epsilon,lower,upper,decision:verdict({lower,upper},project.probe.limit),
+    assumption:epsilon>=bias,covered:lower<=actual && actual<=upper}
+}
+
+return {biasCapture,biasReplay}
+})()
+
+const module22=(()=>{
+const campaign = {"total":24576,"budget":{"settings":{"bits":10,"sigma":2.4,"slope":0.8,"bow":0.6,"offset":0.08,"memory":0.00025,"trim":[0,0,0,0,0,0,0,0,0,0]},"epsilon":0.015625,"limit":0.75,"cells":[{"layout":"mirror","fraction":2,"budget":1,"pass":5209,"fail":426,"unresolved":18941,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":20888,"exact":13317,"before":2885,"fullScans":24576,"pruned":1603589,"reads":1105035264,"exhaustive":24738988032,"loss":761.4061455630579,"bound":12649.75,"maxLoss":0.5020201605894385,"worstSeed":2620507,"firstUnresolved":2616002},{"layout":"mirror","fraction":2,"budget":4,"pass":5923,"fail":352,"unresolved":18301,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21160,"exact":13867,"before":2885,"fullScans":98267,"pruned":1618462,"reads":2009665980,"exhaustive":24738988032,"loss":640.0208709037458,"bound":10754.46875,"maxLoss":0.334862892464173,"worstSeed":2629303,"firstUnresolved":2616002},{"layout":"mirror","fraction":2,"budget":12,"pass":5946,"fail":349,"unresolved":18281,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21118,"exact":13849,"before":2885,"fullScans":255548,"pruned":1620081,"reads":3940447536,"exhaustive":24738988032,"loss":653.061432528433,"bound":10496.5625,"maxLoss":0.4089011664777189,"worstSeed":2635906,"firstUnresolved":2616002},{"layout":"mirror","fraction":4,"budget":1,"pass":19046,"fail":2251,"unresolved":3279,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21113,"exact":16124,"before":2885,"fullScans":24576,"pruned":1873511,"reads":1289207808,"exhaustive":28862152704,"loss":406.8933105893365,"bound":4726.515625,"maxLoss":0.2760877149735279,"worstSeed":2632366,"firstUnresolved":2616006},{"layout":"mirror","fraction":4,"budget":4,"pass":19499,"fail":2013,"unresolved":3064,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21451,"exact":18472,"before":2885,"fullScans":77334,"pruned":1879491,"reads":2044807884,"exhaustive":28862152704,"loss":130.30953805005203,"bound":3269.484375,"maxLoss":0.16597473525229844,"worstSeed":2629681,"firstUnresolved":2616008},{"layout":"mirror","fraction":4,"budget":12,"pass":19507,"fail":2010,"unresolved":3059,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21464,"exact":18513,"before":2885,"fullScans":106987,"pruned":1879825,"reads":2469498150,"exhaustive":28862152704,"loss":127.14458627573848,"bound":3144.8125,"maxLoss":0.12917881500720796,"worstSeed":2625240,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":1,"pass":20590,"fail":2814,"unresolved":1172,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21229,"exact":16477,"before":2885,"fullScans":24576,"pruned":1901420,"reads":1565466624,"exhaustive":35046899712,"loss":352.65484409707926,"bound":2575.4765625,"maxLoss":0.30155693487557755,"worstSeed":2635428,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":4,"pass":20909,"fail":2529,"unresolved":1138,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21527,"exact":20526,"before":2885,"fullScans":66240,"pruned":1905914,"reads":2290045248,"exhaustive":35046899712,"loss":26.382303295142776,"bound":1320.5,"maxLoss":0.17503639904646207,"worstSeed":2616816,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":12,"pass":20914,"fail":2519,"unresolved":1143,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21534,"exact":20608,"before":2885,"fullScans":82887,"pruned":1906103,"reads":2579553225,"exhaustive":35046899712,"loss":22.297052248372623,"bound":1232.9609375,"maxLoss":0.05196358834378145,"worstSeed":2631971,"firstUnresolved":2616008},{"layout":"woven","fraction":2,"budget":1,"pass":5240,"fail":139,"unresolved":19197,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22298,"exact":12776,"before":10985,"fullScans":24576,"pruned":1332519,"reads":1105035264,"exhaustive":24738988032,"loss":646.3148821141738,"bound":13465.9375,"maxLoss":0.3918727163537028,"worstSeed":2616635,"firstUnresolved":2616001},{"layout":"woven","fraction":2,"budget":4,"pass":5851,"fail":103,"unresolved":18622,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22512,"exact":12772,"before":10985,"fullScans":98301,"pruned":1360033,"reads":2010083364,"exhaustive":24738988032,"loss":606.9458899847713,"bound":11088.75,"maxLoss":0.36763592736440387,"worstSeed":2625387,"firstUnresolved":2616001},{"layout":"woven","fraction":2,"budget":12,"pass":5866,"fail":106,"unresolved":18604,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22485,"exact":12723,"before":10985,"fullScans":290321,"pruned":1362392,"reads":4367320884,"exhaustive":24738988032,"loss":624.0430733271421,"bound":10553.578125,"maxLoss":0.4057425660966629,"worstSeed":2634114,"firstUnresolved":2616001},{"layout":"woven","fraction":4,"budget":1,"pass":20323,"fail":1380,"unresolved":2873,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22333,"exact":14372,"before":10985,"fullScans":24576,"pruned":1826668,"reads":1289207808,"exhaustive":28862152704,"loss":430.70471731310846,"bound":5486.453125,"maxLoss":0.3379579350476405,"worstSeed":2634967,"firstUnresolved":2616004},{"layout":"woven","fraction":4,"budget":4,"pass":20752,"fail":1164,"unresolved":2660,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22643,"exact":16680,"before":10985,"fullScans":90081,"pruned":1835934,"reads":2227370418,"exhaustive":28862152704,"loss":161.5883169994279,"bound":3489.265625,"maxLoss":0.22939051796040388,"worstSeed":2637855,"firstUnresolved":2616004},{"layout":"woven","fraction":4,"budget":12,"pass":20768,"fail":1140,"unresolved":2668,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22667,"exact":16748,"before":10985,"fullScans":141479,"pruned":1837031,"reads":2963492574,"exhaustive":28862152704,"loss":154.76725061416528,"bound":3199.84375,"maxLoss":0.1397377451655757,"worstSeed":2628717,"firstUnresolved":2616004},{"layout":"woven","fraction":7,"budget":1,"pass":21672,"fail":1884,"unresolved":1020,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22282,"exact":13844,"before":10985,"fullScans":24576,"pruned":1866562,"reads":1565466624,"exhaustive":35046899712,"loss":478.0731001675538,"bound":3342.3203125,"maxLoss":0.29809656561212705,"worstSeed":2626021,"firstUnresolved":2616038},{"layout":"woven","fraction":7,"budget":4,"pass":22112,"fail":1490,"unresolved":974,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22736,"exact":19044,"before":10985,"fullScans":80011,"pruned":1874621,"reads":2529536709,"exhaustive":35046899712,"loss":35.70254584582342,"bound":1462.1171875,"maxLoss":0.1612912989595543,"worstSeed":2635836,"firstUnresolved":2616038},{"layout":"woven","fraction":7,"budget":12,"pass":22132,"fail":1463,"unresolved":981,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22769,"exact":19258,"before":10985,"fullScans":109848,"pruned":1875183,"reads":3048431976,"exhaustive":35046899712,"loss":27.797782741537496,"bound":1252.09375,"maxLoss":0.062082285506221524,"worstSeed":2636502,"firstUnresolved":2616038}],"pairs":[{"layout":"mirror","x":0,"y":1,"both":5158,"onlyX":51,"onlyY":765,"neither":18602},{"layout":"mirror","x":1,"y":2,"both":5923,"onlyX":0,"onlyY":23,"neither":18630},{"layout":"mirror","x":0,"y":3,"both":5209,"onlyX":0,"onlyY":13837,"neither":5530},{"layout":"mirror","x":1,"y":4,"both":5923,"onlyX":0,"onlyY":13576,"neither":5077},{"layout":"mirror","x":2,"y":5,"both":5946,"onlyX":0,"onlyY":13561,"neither":5069},{"layout":"mirror","x":3,"y":6,"both":18990,"onlyX":56,"onlyY":1600,"neither":3930},{"layout":"mirror","x":4,"y":7,"both":19497,"onlyX":2,"onlyY":1412,"neither":3665},{"layout":"mirror","x":5,"y":8,"both":19507,"onlyX":0,"onlyY":1407,"neither":3662},{"layout":"mirror","x":5,"y":7,"both":19505,"onlyX":2,"onlyY":1404,"neither":3665},{"layout":"woven","x":0,"y":1,"both":5176,"onlyX":64,"onlyY":675,"neither":18661},{"layout":"woven","x":1,"y":2,"both":5848,"onlyX":3,"onlyY":18,"neither":18707},{"layout":"woven","x":0,"y":3,"both":5240,"onlyX":0,"onlyY":15083,"neither":4253},{"layout":"woven","x":1,"y":4,"both":5851,"onlyX":0,"onlyY":14901,"neither":3824},{"layout":"woven","x":2,"y":5,"both":5866,"onlyX":0,"onlyY":14902,"neither":3808},{"layout":"woven","x":3,"y":6,"both":20208,"onlyX":115,"onlyY":1464,"neither":2789},{"layout":"woven","x":4,"y":7,"both":20749,"onlyX":3,"onlyY":1363,"neither":2461},{"layout":"woven","x":5,"y":8,"both":20768,"onlyX":0,"onlyY":1364,"neither":2444},{"layout":"woven","x":5,"y":7,"both":20765,"onlyX":3,"onlyY":1347,"neither":2461}]},"retest":{"groups":[{"name":"matched","first":2616001,"source":16000001,"sigma":2.4,"slope":0.8,"bow":0.6,"offset":0.08,"memory":0.00025},{"name":"shift","first":3616001,"source":26000001,"sigma":3,"slope":-1,"bow":-0.45,"offset":-0.12,"memory":0.0006}],"settings":{"fraction":4,"epsilon":0.015625,"budget":4,"limit":0.75},"cells":[{"group":"matched","layout":"mirror","initial":{"pass":19499,"fail":2013,"unresolved":3064},"focused":{"pass":20843,"fail":2626,"unresolved":1107},"full":{"pass":20868,"fail":2636,"unresolved":1072},"truthPass":21451,"wrong":0,"perRound":[21512,1318,433,1313,0,0,0,0,0],"focusedOnly":134,"fullOnly":169,"fineReads":46020,"fullReads":53286024,"coarseReads":2044807884,"worstReads":101,"firstRecovery":2616018,"firstAmbiguous":2616008},{"group":"matched","layout":"woven","initial":{"pass":20752,"fail":1164,"unresolved":2660},"focused":{"pass":22061,"fail":1575,"unresolved":940},"full":{"pass":22084,"fail":1591,"unresolved":901},"truthPass":22643,"wrong":0,"perRound":[21916,1181,373,1106,0,0,0,0,0],"focusedOnly":105,"fullOnly":144,"fineReads":47134,"fullReads":46260060,"coarseReads":2227370418,"worstReads":143,"firstRecovery":2616004,"firstAmbiguous":2616038},{"group":"shift","layout":"mirror","initial":{"pass":14179,"fail":5417,"unresolved":4980},"focused":{"pass":16213,"fail":6469,"unresolved":1894},"full":{"pass":16258,"fail":6497,"unresolved":1821},"truthPass":17210,"wrong":0,"perRound":[19596,1973,760,2247,0,0,0,0,0],"focusedOnly":239,"fullOnly":312,"fineReads":68601,"fullReads":86607180,"coarseReads":2106521382,"worstReads":126,"firstRecovery":3616003,"firstAmbiguous":3616006},{"group":"shift","layout":"woven","initial":{"pass":15738,"fail":4140,"unresolved":4698},"focused":{"pass":17765,"fail":5133,"unresolved":1678},"full":{"pass":17824,"fail":5123,"unresolved":1629},"truthPass":18753,"wrong":0,"perRound":[19878,2049,627,2022,0,0,0,0,0],"focusedOnly":216,"fullOnly":265,"fineReads":76116,"fullReads":81702918,"coarseReads":2221942380,"worstReads":116,"firstRecovery":3616002,"firstAmbiguous":3616020}]},"stress":[{"layout":"mirror","name":"constant","bound":0.015625,"truthPass":21451,"initial":{"pass":19587,"fail":1911,"unresolved":3078,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":21026,"fail":2477,"unresolved":1073,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46147},{"layout":"mirror","name":"alternating","bound":0.015625,"truthPass":21451,"initial":{"pass":19402,"fail":2155,"unresolved":3019,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":20625,"fail":2752,"unresolved":1199,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":47324},{"layout":"mirror","name":"drift","bound":0.015625,"truthPass":21451,"initial":{"pass":19583,"fail":1943,"unresolved":3050,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":20950,"fail":2534,"unresolved":1092,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46622},{"layout":"mirror","name":"understated","bound":0.015625,"truthPass":21451,"initial":{"pass":19692,"fail":1857,"unresolved":3027,"falsePass":2,"falseFail":0,"outside":1860,"firstFalsePass":{"seed":2623883,"trim":[-2,0],"actual":0.7567441681808305,"lower":0.609375,"upper":0.71875},"firstFalseFail":null},"focused":{"pass":21076,"fail":2413,"unresolved":1087,"falsePass":63,"falseFail":0,"outside":2060,"firstFalsePass":{"seed":2616105,"trim":[-2,-0.5],"actual":0.7837423876501362,"lower":0.703125,"upper":0.75},"firstFalseFail":null},"extra":43609},{"layout":"mirror","name":"restored","bound":0.125,"truthPass":21451,"initial":{"pass":13343,"fail":372,"unresolved":10861,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":14900,"fail":662,"unresolved":9014,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":617014},{"layout":"woven","name":"constant","bound":0.015625,"truthPass":22643,"initial":{"pass":20891,"fail":1088,"unresolved":2597,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22233,"fail":1457,"unresolved":886,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":47878},{"layout":"woven","name":"alternating","bound":0.015625,"truthPass":22643,"initial":{"pass":20636,"fail":1237,"unresolved":2703,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22073,"fail":1565,"unresolved":938,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46381},{"layout":"woven","name":"drift","bound":0.015625,"truthPass":22643,"initial":{"pass":20829,"fail":1118,"unresolved":2629,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22132,"fail":1510,"unresolved":934,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":48669},{"layout":"woven","name":"understated","bound":0.015625,"truthPass":22643,"initial":{"pass":20941,"fail":1063,"unresolved":2572,"falsePass":0,"falseFail":0,"outside":1776,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22259,"fail":1411,"unresolved":906,"falsePass":39,"falseFail":0,"outside":1913,"firstFalsePass":{"seed":2616408,"trim":[0,0.5],"actual":0.7585779562202788,"lower":0.703125,"upper":0.75},"firstFalseFail":null},"extra":47139},{"layout":"woven","name":"restored","bound":0.125,"truthPass":22643,"initial":{"pass":14286,"fail":107,"unresolved":10183,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":16181,"fail":213,"unresolved":8182,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":564939}],"rc":{"draws":8192,"first":6160001,"conductance":74.84062043356595,"dcPass":7721,"settings":[{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":2500}],"rows":[{"index":0,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":9.122096770776762,"worstSeed":6163830,"maximum":290.9715029966401,"p50":290.31986222796775,"p95":290.6162358262034},{"index":1,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.424255478678305,"worstSeed":6164767,"maximum":230.0767598071206,"p50":229.47714306529775,"p95":229.74632353525374},{"index":2,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":17.215980093462043,"worstSeed":6168017,"maximum":136.81322957953205,"p50":136.36915648183538,"p95":136.57168082115982},{"index":3,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":20.820914891262085,"worstSeed":6168017,"maximum":79.362880959921,"p50":79.03252339961662,"p95":79.1824981622674},{"index":4,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.528270573908294,"worstSeed":6163830,"maximum":28.41951485803054,"p50":28.2731958026431,"p95":28.3332419694554},{"index":5,"pass":326,"missing":636,"stable":0,"lost":7405,"gained":10,"meanPj":24.56293083135592,"worstSeed":6161002,"maximum":0.7737998579421514,"p50":0.7663787132701998,"p95":0.7695703413365891},{"index":6,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":11.06703842911411,"worstSeed":6163830,"maximum":199.88751407052382,"p50":199.2947660363027,"p95":199.56756777956798},{"index":7,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.827377096696267,"worstSeed":6164767,"maximum":140.87869254621194,"p50":140.3784286271744,"p95":140.60612913097276},{"index":8,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":20.061815542874285,"worstSeed":6164767,"maximum":64.89403686102003,"p50":64.54657297120141,"p95":64.70838914792569},{"index":9,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.18244984251064,"worstSeed":6163830,"maximum":26.794548803778753,"p50":26.638142798724004,"p95":26.706791787367905},{"index":10,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.441061395377766,"worstSeed":6163830,"maximum":3.200137410814193,"p50":3.174904180890394,"p95":3.185460062441962},{"index":11,"pass":7726,"missing":38,"stable":8192,"lost":2,"gained":7,"meanPj":24.589088220924594,"worstSeed":6161002,"maximum":0.00429690275205985,"p50":0.004223919691980882,"p95":0.004255596357154445},{"index":12,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.268035384260973,"worstSeed":6163830,"maximum":125.28994820763785,"p50":124.74560220918988,"p95":124.99323889203043},{"index":13,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":16.368608598399344,"worstSeed":6164767,"maximum":79.8133021224649,"p50":79.41164071160193,"p95":79.59615152797},{"index":14,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":21.742633379004864,"worstSeed":6168017,"maximum":30.320588517048947,"p50":30.08169096530827,"p95":30.1918304289496},{"index":15,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.05149325534046,"worstSeed":6168017,"maximum":7.077330348715037,"p50":7.0159313399371115,"p95":7.0427417634589915},{"index":16,"pass":7229,"missing":148,"stable":0,"lost":631,"gained":139,"meanPj":24.56815083968805,"worstSeed":6163830,"maximum":0.30303301615856526,"p50":0.29954891755329527,"p95":0.300998419284241},{"index":17,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.589280025718796,"worstSeed":6161002,"maximum":0.000021235961696675076,"p50":0.000020714973743451992,"p95":0.00002094263356866577},{"index":18,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.743816830604475,"worstSeed":6163830,"maximum":61.69535868258998,"p50":61.1899053407879,"p95":61.414003966533755},{"index":19,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":17.065378836153652,"worstSeed":6163830,"maximum":37.868558990110614,"p50":37.53245007670898,"p95":37.684979915443364},{"index":20,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":22.4655992033638,"worstSeed":6161999,"maximum":11.144894871225972,"p50":10.97723091742293,"p95":11.053527699015575},{"index":21,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.31341339887733,"worstSeed":6168017,"maximum":1.7136730551802941,"p50":1.6863826176910948,"p95":1.6985217640572614},{"index":22,"pass":7708,"missing":45,"stable":8192,"lost":41,"gained":28,"meanPj":24.58421697391134,"worstSeed":6163830,"maximum":0.034498915878941716,"p50":0.03386689925162045,"p95":0.034133454972732125},{"index":23,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.58928142603755,"worstSeed":6161002,"maximum":2.6655612828108133e-7,"p50":2.582967510988965e-7,"p95":2.6183744239460793e-7},{"index":24,"pass":8173,"missing":0,"stable":6561,"lost":0,"gained":452,"meanPj":12.647688388328696,"worstSeed":6162559,"maximum":0.5751346688397234,"p50":0.18132517549116756,"p95":0.32890401926567847},{"index":25,"pass":8080,"missing":0,"stable":7995,"lost":0,"gained":359,"meanPj":17.012351223117765,"worstSeed":6167727,"maximum":0.41011573168628956,"p50":0.11301923745831743,"p95":0.22347814223627438},{"index":26,"pass":7841,"missing":20,"stable":8192,"lost":0,"gained":120,"meanPj":22.544083943603717,"worstSeed":6161999,"maximum":0.13110124512442667,"p50":0.033395289301779485,"p95":0.07163981061324876},{"index":27,"pass":7739,"missing":35,"stable":8192,"lost":0,"gained":18,"meanPj":24.357525962512874,"worstSeed":6161999,"maximum":0.015611653104059542,"p50":0.003934715450498061,"p95":0.00854533352838871},{"index":28,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.58630401128817,"worstSeed":6161999,"maximum":0.00020056781107768984,"p50":0.00005081221053160334,"p95":0.00011032351409312469},{"index":29,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.589281456471923,"worstSeed":6167727,"maximum":4.2376768760732375e-10,"p50":1.0768985703180078e-10,"p95":2.34194885706529e-10},{"index":30,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":10.823955915699589,"worstSeed":6163830,"maximum":377.35896829731524,"p50":376.798900345667,"p95":377.0396876276899},{"index":31,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.302184420845004,"worstSeed":6163830,"maximum":277.0747765752616,"p50":276.4058830899645,"p95":276.6977730644122},{"index":32,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":19.366911577945434,"worstSeed":6168017,"maximum":167.82267453407218,"p50":167.3109421889755,"p95":167.54380725191004},{"index":33,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.31662259517171,"worstSeed":6164767,"maximum":89.65630272342452,"p50":89.2831995710996,"p95":89.45368620746311},{"index":34,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":26.52271589487849,"worstSeed":6163830,"maximum":38.03416676453571,"p50":37.84156427115474,"p95":37.92111749067513},{"index":35,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.968177255393726,"worstSeed":6161002,"maximum":1.5386494054992,"p50":1.525132419148207,"p95":1.5310148750414783},{"index":36,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.672063214014925,"worstSeed":6163830,"maximum":255.1157853922926,"p50":254.41026239300743,"p95":254.70567759079603},{"index":37,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":16.6913005551241,"worstSeed":6163830,"maximum":175.86093580313764,"p50":175.2860638874281,"p95":175.54166066049538},{"index":38,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":22.433850335379688,"worstSeed":6168017,"maximum":79.0084004321273,"p50":78.65723410462743,"p95":78.81452502973633},{"index":39,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":26.093907519016888,"worstSeed":6168017,"maximum":34.865027822065855,"p50":34.66138219901359,"p95":34.75087889477513},{"index":40,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.772222049550248,"worstSeed":6163830,"maximum":5.26866385763293,"p50":5.227739664627848,"p95":5.244632327059605},{"index":41,"pass":7723,"missing":39,"stable":8192,"lost":13,"gained":15,"meanPj":28.021293961571974,"worstSeed":6161002,"maximum":0.013381614890306537,"p50":0.013172747003011409,"p95":0.013262441058031982},{"index":42,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":13.827164396707838,"worstSeed":6163830,"maximum":168.7342322266329,"p50":168.07079279980968,"p95":168.34811022467045},{"index":43,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":18.30788650534738,"worstSeed":6163830,"maximum":101.62731313497738,"p50":101.14507400465891,"p95":101.36078460002898},{"index":44,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.35473353383478,"worstSeed":6168017,"maximum":36.884217125923016,"p50":36.59611735476372,"p95":36.73051347608779},{"index":45,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.222982522106086,"worstSeed":6168017,"maximum":10.215812811516827,"p50":10.126987449107503,"p95":10.165958777443336},{"index":46,"pass":5183,"missing":373,"stable":0,"lost":2692,"gained":154,"meanPj":27.980161684442724,"worstSeed":6163830,"maximum":0.5918766918710503,"p50":0.5852041545256839,"p95":0.5879596923186057},{"index":47,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.02189707399543,"worstSeed":6161002,"maximum":0.00009904852112185836,"p50":0.0000968106591585638,"p95":0.00009777915954600758},{"index":48,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.303414666078677,"worstSeed":6163830,"maximum":92.97843960710469,"p50":92.35862014144135,"p95":92.61732224638615},{"index":49,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":19.066983457346886,"worstSeed":6163830,"maximum":48.153613000164,"p50":47.73799796316217,"p95":47.92047530495887},{"index":50,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":25.217113696958823,"worstSeed":6161999,"maximum":14.216910241585879,"p50":14.002515302980726,"p95":14.09947649617581},{"index":51,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.588891163071004,"worstSeed":6168017,"maximum":2.642398976550595,"p50":2.600620089624101,"p95":2.6194855303903353},{"index":52,"pass":7684,"missing":50,"stable":8192,"lost":95,"gained":58,"meanPj":28.010700660346092,"worstSeed":6163830,"maximum":0.0755196520928223,"p50":0.07416968849008754,"p95":0.07475158343237354},{"index":53,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.02190359172153,"worstSeed":6161002,"maximum":0.0000016450786120003613,"p50":0.0000015980162402229325,"p95":0.0000016183923889911966},{"index":54,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.25942793517094,"worstSeed":6163830,"maximum":25.365739668536094,"p50":24.77764379348099,"p95":25.021569305268315},{"index":55,"pass":0,"missing":6186,"stable":0,"lost":7721,"gained":0,"meanPj":19.055856243531675,"worstSeed":6162559,"maximum":1.5874137264232218,"p50":1.2007535322581475,"p95":1.3639022415358681},{"index":56,"pass":7873,"missing":15,"stable":8192,"lost":0,"gained":152,"meanPj":25.314799457831942,"worstSeed":6161999,"maximum":0.1714584935207597,"p50":0.04380258669809223,"p95":0.09360846458906735},{"index":57,"pass":7747,"missing":32,"stable":8192,"lost":0,"gained":26,"meanPj":27.65122748034044,"worstSeed":6161999,"maximum":0.02491342594689172,"p50":0.006278954412934468,"p95":0.013636476598463787},{"index":58,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.014949536225576,"worstSeed":6161999,"maximum":0.00046904088159749335,"p50":0.00011870993640172856,"p95":0.00025763954351987195},{"index":59,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.021903773633884,"worstSeed":6167727,"maximum":3.0651676752313506e-9,"p50":7.828191428416176e-10,"p95":1.7043930711224675e-9}]}}
+
+return {campaign}
+})()
+
+const module23=(()=>{
+const { check, characterize, transfer }=module0
+const { fabricate, bound, stats, schema }=module1
+
+const rcDefaults=Object.freeze({unitFf:8,rKohm:1,scaling:.5,topFf:0,bottomPct:5,stepPs:500})
+const vector=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
+const dot=(x,y)=>x.reduce((sum,v,i)=>sum+v*y[i],0)
+
+// Symmetric Jacobi rotations on sqrt(R) C sqrt(R). Each eigenvalue
+// is a positive time constant in ps when R is kΩ and C is fF.
+function modes(b) {
+  const n=b.length
+  const q=vector(n,i=>vector(n,j=>Number(i===j)))
+  const norm=Math.max(...b.map((row,i)=>row[i]))
+  for(let pass=0;pass<64;pass++) {
+    let peak=0
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) {
+      const cross=b[i][j]
+      peak=Math.max(peak,Math.abs(cross))
+      if(Math.abs(cross)<norm*1e-16) continue
+      const angle=(b[j][j]-b[i][i])/(2*cross)
+      const t=(angle<0?-1:1)/(Math.abs(angle)+Math.hypot(1,angle))
+      const c=1/Math.hypot(1,t),s=t*c
+      b[i][i]-=cross*t
+      b[j][j]+=cross*t
+      b[i][j]=b[j][i]=0
+      for(let k=0;k<n;k++) {
+        const a=q[k][i],d=q[k][j]
+        q[k][i]=c*a-s*d
+        q[k][j]=s*a+c*d
+        if(k===i || k===j) continue
+        const u=b[k][i],v=b[k][j]
+        b[k][i]=b[i][k]=c*u-s*v
+        b[k][j]=b[j][k]=s*u+c*v
+      }
+    }
+    if(peak<=norm*1e-15) {
+      const tau=b.map((row,i)=>row[i])
+      check(tau.every(x=>Number.isFinite(x) && x>0),'Invalid RC time constant')
+      return {tau,q}
+    }
+  }
+  throw Error('RC eigenvectors did not converge')
+}
+
+function circuit(project,settings=rcDefaults) {
+  schema(settings,Object.keys(rcDefaults),'RC network')
+  const {unitFf,rKohm,scaling,topFf,bottomPct,stepPs}=settings
+  bound(unitFf,.1,100,'Unit capacitance')
+  bound(rKohm,.01,100,'Switch resistance')
+  bound(scaling,0,1,'Switch scaling')
+  bound(topFf,0,10000,'Top parasitic')
+  bound(bottomPct,0,100,'Bottom parasitic')
+  bound(stepPs,.01,1e8,'Step time')
+  const {design}=fabricate(project.die), n=design.caps.length, size=2**n
+  const caps=design.caps.map(x=>unitFf*x)
+  const total=caps.reduce((v,c)=>v+c,design.dummy*unitFf+topFf)
+  const weight=caps.map(c=>size*c/total)
+  const resistance=vector(n,i=>rKohm/(2**(n-1-i))**scaling)
+  const root=resistance.map(Math.sqrt)
+  const matrix=caps.map((ci,i)=>caps.map((cj,j)=>(i===j?ci*(1+bottomPct/100):0)-ci*cj/total))
+  const {tau,q}=modes(matrix.map((row,i)=>row.map((c,j)=>c*root[i]*root[j])))
+  function transition(ps) {
+    const decay=tau.map(t=>Math.exp(-ps/t))
+    const map=q.map((row,i)=>q.map((other,j)=>root[i]/root[j]*row.reduce((a,v,k)=>a+v*decay[k]*other[k],0)))
+    return (prior,source)=>{
+      const diff=prior.map((v,i)=>v-source[i])
+      return map.map((row,i)=>source[i]+dot(row,diff))
+    }
+  }
+  const advance=transition(stepPs)
+  const offset=design.offset
+  const top=v=>dot(weight,v)
+  const zero=Array(n).fill(0)
+  const v2=bound(project.vref,.01,100,'Vref')**2
+  const charge=v=>matrix.map(row=>dot(row,v))
+  const energy=v=>v2*dot(v,charge(v))/2
+  const delta=(a,b)=>a.map((v,i)=>v-b[i])
+  const shift=(a,b,u)=>v2*dot(u,charge(delta(b,a)))
+
+  function trace(input) {
+    bound(input,0,size,'Input')
+    let prior=zero,code=0,delivered=0,heat=0
+    const source=zero.slice(),steps=[],wave=[{ps:0,dac:0,target:0}]
+    const segments=32
+    const ticks=vector(segments,k=>transition(stepPs*(k+1)/segments))
+    for(let i=0;i<n;i++) {
+      source[i]=1
+      const next=advance(prior,source),target=top(source),dac=top(next)
+      for(const [k,tick] of ticks.entries()) {
+        wave.push({ps:stepPs*(i+(k+1)/segments),dac:top(tick(prior,source)),target})
+      }
+      const supplyFj=shift(prior,next,source)
+      const heatFj=energy(delta(prior,source))-energy(delta(next,source))
+      delivered+=supplyFj; heat+=heatFj
+      const keep=input>=dac+offset
+      code=2*code+Number(keep)
+      steps.push({bit:n-1-i,ps:stepPs*(i+1),target,dac,threshold:dac+offset,error:dac-target,keep,code,supplyFj,heatFj,bottom:next})
+      if(!keep) source[i]=0
+      prior=next
+    }
+    const resetFj=energy(prior)
+    return {input,code,steps,wave,supplyFj:delivered,heatFj:heat,resetFj,balanceFj:delivered-heat-resetFj}
+  }
+  function linearity() {
+    const edges=new Float64Array(size+1),source=zero.slice()
+    edges[size]=size
+    let meanFj=0
+    function visit(i,left,right,prior) {
+      const k=(left+right)>>1
+      source[i]=1
+      const next=advance(prior,source)
+      meanFj+=shift(prior,next,source)*(edges[right]-edges[left])/size
+      edges[k]=Math.min(edges[right],Math.max(edges[left],top(next)+offset))
+      if(i+1<n) visit(i+1,k,right,next)
+      source[i]=0
+      if(i+1<n) visit(i+1,left,k,next)
+    }
+    visit(0,0,size,zero)
+    const dc=transfer({bits:n,size,weights:weight,memory:0,offset})
+    const curve=characterize(edges)
+    const error=edges.map((v,k)=>v-dc.edges[k])
+    let worst=0
+    for(let k=1;k<size;k++) if(Math.abs(error[k])>Math.abs(error[worst])) worst=k
+    return {meanFj,dc:stats(dc),settled:stats(curve),edges,error,worst,peakShift:Math.abs(error[worst])}
+  }
+  return {caps,resistance,total,matrix,tau,weight,offset,settings,trace,linearity}
+}
+
+return {rcDefaults,circuit}
+})()
+
+const module24=(()=>{
 const { check, convert }=module0
 const { tune, bound }=module1
 const { preset, presets, inspect, csv, readCsv }=module3
@@ -1253,13 +2687,28 @@ const { histogram, calibration, crossValidate, spectrum, exportStatic, exportHis
 const { study }=module6
 const { chip, graph, colors, palette }=module7
 const { encodeRom }=module8
+const { measure, limitsCsv, replay, compactProbe, verificationCsv, fixedTest, sweepTest, refineReport, refinedCsv }=module14
+const { carryGroups, carryReport }=module15
+const { correctCode }=module11
+const { pico }=module16
+const { trace }=module17
+const { layoutData }=module18
+const { comparePlacement }=module19
+const { combineReadings, requestsCsv, schedule, envelopeCsv }=module20
+const { bestEnvelope }=module13
+const { biasCapture, biasReplay }=module21
+const { campaign }=module22
+const { assess }=module9
+const { circuit, rcDefaults }=module23
 
 const $=sel=>document.querySelector(sel)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
-const tabs=['array','static','density','fit','fft','trim','study']
-const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static'}
+const tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
+const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static',recover:'probe',ambiguous:'probe'}
 let en=false, id=presets.includes(location.hash.slice(1))?location.hash.slice(1):'gradient'
-let tab=tabs.includes(location.hash.slice(1))?location.hash.slice(1):intro[id]
+const chapters=['study','budget','retest','bias']
+let chapter=chapters.includes(location.hash.slice(1))?location.hash.slice(1):'study'
+let tab=chapter!=='study'?'study':tabs.includes(location.hash.slice(1))?location.hash.slice(1):intro[id]
 let p=preset(id), d=inspect(p), cache={}, imports={}, cursor=511, input=510.3, bit=0, mode='banks', bin=173, zoom=false, focusCell=null
 const l=(zh,english)=>en?english:zh
 const num=(x,n=3)=>Number.isFinite(x)?(+x.toFixed(n)).toString():String(x)
@@ -1276,10 +2725,11 @@ const hint=text=>`<p class="note">${text}</p>`
 const legend=labels=>`<div class="legend">${labels.map((v,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${v}</span>`).join('')}</div>`
 const bar=(v,max,color)=>`<div class="bar"><div style="width:${100*v/max}%;background:${color}"></div></div>`
 const layouts=()=>[['packed',l('连续排列','Packed')],['mirror',l('中心镜像','Mirrored')],['woven',l('镜像交织','Interleaved')]]
-const labNames=()=>l(['阵列与判决','静态线性','码密度','数字校准','动态频谱','电容修调','批次实验'],['Array & SAR','Linearity','Histogram','Calibration','Spectrum','Trim','Study'])
+const labNames=()=>l(['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
 function controls() {
   const {bits,layout,sigma,slope,bow,offset,memory,seed,trim}=p.die
   const names=l(['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声'],['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise'])
+  names.push(l('两次补测确认通过','Two extra readings'),l('仍然无法判定','Unresolved after retest'))
   $('header').innerHTML=`<div class="width"><div class="brand"><svg viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" rx="12" fill="#184fd8"/><path d="M8 33H15V24H23V16H32V10H38" stroke="white" fill="none" stroke-width="3.5"/><path d="M24 33H36" stroke="#65ebcf" stroke-width="4"/></svg><div><h1>BitForge</h1><small>016 / SAR ADC LAB</small></div></div>
   <div class="actions">${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
   $('aside').innerHTML=`<div class="row"><h3>${l('实验工程','Experiment')}</h3>${btn('fold',l('参数设置','Settings')) .replace('<button','<button id="fold"')}${btn('reset',l('重置','Reset'),'link')}</div>
@@ -1311,7 +2761,7 @@ function metrics() {
     [l('原始重建 RMS','Raw RMS'),num(t.rawRms),'LSB']]
   $('#metrics').innerHTML=rows.map(([a,b,c,w])=>`<div class="metric"><small>${a}</small><strong class="${w?'warn':''}">${b}<em>${c}</em></strong></div>`).join('')
   $('#metrics').hidden=tab==='study'
-  $('#metrics').style.display=tab==='study'?'none':'grid'
+  $('#metrics').style.display=['study','carry','probe','layout','rc'].includes(tab)?'none':'grid'
 }
 function arrayView() {
   const {adc}=d,n=adc.size,b=adc.bits
@@ -1473,7 +2923,123 @@ function trimView() {
     hint(l('搜索直接使用模型边界，假设可以增减等效电容。实际步长、寄生参数与面积代价需要另行验证。','Uses exact model boundaries and signed changes in capacitance. Physical steps, parasitics and area require separate verification.'))+
     btn('tab-static',l('检查静态曲线 →','View linearity →'),'link'))+'</div>'
 }
+let rcSettings={...rcDefaults},rcTime=500,rcBottom=5
+function rcBatch() {
+  const {settings,conductance,draws,dcPass,rows}=campaign.rc
+  const choices=name=>Array.from(new Set(settings.map(s=>s[name]))).map(v=>[v,v])
+  const shown=rows.filter(({index})=>settings[index].stepPs===rcTime && settings[index].bottomPct===rcBottom)
+  return panel(l('固定总电导，怎样分配开关？','Allocate a fixed total conductance'),
+    hint(l(`独立批次 · ${grouped(draws)} 片 10 位交织阵列，总电导 ${num(conductance,4)} mS，充分建立时 ${grouped(dcPass)} 片通过。单位电容 8 fF，顶板寄生为零。`,
+      `Separate batch · ${grouped(draws)} interleaved 10-bit arrays, ${num(conductance,4)} mS total, ${grouped(dcPass)} DC passes. 8 fF unit and no top stray.`))+
+    `<div class="controls"><label>${l('建立 / ps','Step / ps')}${select('rcTime',rcTime,choices('stepPs'))}</label><label>${l('底板寄生 / %','Bottom stray / %')}${select('rcBottom',rcBottom,choices('bottomPct'))}</label></div>`+
+    table(['α','R₀ / kΩ',l('位移 P95','Shift P95'),l('通过','Pass'),l('有缺码','Missing'),l('平均 pJ','Mean pJ'),l('首片','First die')],
+      shown.map(row=>{
+        const s=settings[row.index]
+        return [s.scaling,num(s.rKohm,5),num(row.p95,5),grouped(row.pass),grouped(row.missing),num(row.meanPj,4),btn('inspectRc-'+row.index,l('载入','Load'))]
+      }))+
+    hint(l('评分限值 0.75 LSB。位移 P95 的单位为 LSB。载入首片会替换工程并清空外部数据。','Limit 0.75 LSB. Shift P95 is in LSB. Loading the first die replaces the project and clears imported data.')),btn('rcBatchJson','JSON ↓'))
+}
+function rcView() {
+  const net=cache.net??=circuit(p,rcSettings)
+  const curve=cache.rcCurve??=net.linearity()
+  const r=net.trace(input),s=rcSettings,step=r.steps[bit]
+  const {dc,settled,worst,peakShift,meanFj}=curve
+  const wave=r.wave
+  const inputs=[
+    ['unitFf',l('单元电容','Unit C')+' / fF'],['rKohm',l('最低位开关','LSB switch')+' / kΩ'],
+    ['scaling',l('电导指数 α','Exponent α')],['stepPs',l('每拍建立','Step')+' / ps'],
+    ['topFf',l('顶板寄生','Top stray')+' / fF'],['bottomPct',l('底板寄生','Bottom stray')+' / %']
+  ]
+  return panel(l('逐位切换时，顶板电压能跟上吗？','Does the top plate settle before each decision?'),
+    `<div class="controls">${inputs.map(([key,name])=>field(key,name,s[key])).join('')}</div>`+
+    hint(l('独立 RC 网络沿用工程电容和失调，替代左侧残留系数。各位开关电导正比于标称权重的 α 次方。切换工程重置本页参数，请单独导出。','Uses project capacitors and offset, replacing scalar residual with a coupled RC network. Conductance scales as nominal weight to power α. Export these settings separately before changing projects.'))+
+    cells([[l('本次转换','Output'),r.code],[l('时常数范围','Mode time constants'),num(Math.min(...net.tau))+' … '+num(Math.max(...net.tau))+' ps'],
+      [l('最大边界位移','Max edge shift'),num(peakShift,5)+' LSB'],[l('均匀输入平均供能','Mean supply energy'),num(meanFj/1000,5)+' pJ']]),
+    btn('rcReset',l('恢复 RC 默认值','Reset RC'))+btn('rcSetup',l('瞬态参数 ↓','Settings ↓')))+
+    panel(l('开关响应与判决','Switch response and decision'),
+      `<div class="row">${field('input',l('输入','Input')+' / LSB',input)}<b>B${step.bit} · ${num(step.ps,4)} ps</b></div>`+
+      legend([l('顶板 / LSB','Top / LSB'),l('稳态目标 / LSB','DC target / LSB'),l('输入减失调','Input minus offset')])+
+      graph([wave.map(x=>x.dac),wave.map(x=>x.target),wave.map(()=>input-net.offset)],
+        {title:'DAC / LSB',cursor:(bit+1)*32,axis:i=>wave[i].ps,stepSeries:1})+
+      hint(l('横轴为时间 / ps，每拍 32 个显示点。选择位查看该拍结束时的电压。','Time in ps, 32 display samples per step. Select a bit to inspect the final sample.'))+
+      `<div class="actions">${r.steps.map((v,i)=>btn('bit-'+i,'B'+v.bit,i===bit?'active':'')).join('')}</div>`+
+      table([l('开关 / kΩ','R / kΩ'),l('目标','Target'),l('顶板','Top'),l('阈值','Threshold'),l('建立误差','Error'),l('保留','Keep')],
+        [[num(net.resistance[bit],6),num(step.target,6),num(step.dac,6),num(step.threshold,6),num(step.error,6),Number(step.keep)]])+
+      hint(l(`本次参考源供能 ${num(r.supplyFj/1000,6)} pJ，开关耗散 ${num(r.heatFj/1000,6)} pJ，复位前储能 ${num(r.resetFj/1000,6)} pJ。只计阵列充放电。`,
+        `Reference ${num(r.supplyFj/1000,6)} pJ, switch loss ${num(r.heatFj/1000,6)} pJ, stored before reset ${num(r.resetFj/1000,6)} pJ. Array only.`)),btn('rcSteps',l('波形 ↓','Waveform ↓')))+
+    panel(l('相对充分建立的边界位移','Shift from fully settled boundaries'),
+      table([l('状态','State'),l('缺码','Missing'),'|DNL|','|INL|','RMS / LSB'],[dc,settled].map((a,i)=>[i?l('当前时长','Timed'):l('充分建立','DC'),a.missing,num(a.peakDnl,5),num(a.peakInl,5),num(a.rawRms,5)]))+
+      graph([curve.error],{...span(),title:'Edge shift / LSB'})+
+      `<div class="row">${field('cursor',l('边界','Edge'),cursor,1)}<b>${num(curve.error[cursor],7)} LSB</b>${btn('zoom',zoom?l('全图','Full'):l('放大','Zoom'))}${btn('code-'+worst,l('最大位移','Worst edge'))}</div>`,
+      btn('rcLimits',l('边界 ↓','Edges ↓')))+rcBatch()
+}
+
 function studyView() {
+  const names=l(['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
+  const controls=`<div class="actions">${chapters.map((key,i)=>btn('chapter-'+key,names[i],chapter===key?'active':'')).join('')}</div>`
+  return controls+({study:symmetryView,bias:biasView,budget:budgetView,retest:retestView})[chapter]()
+}
+
+const campaigns=()=>layouts().slice(1)
+const campaignSave=()=>btn('campaignJson','JSON ↓')
+function budgetView() {
+  const {budget,total}=campaign
+  return panel(l('多测几个档位，还是提高参考分辨率？','Scan more trims or improve resolution?'),
+    note(l(`同一批 ${grouped(total)} 片，10 bit、单元 σ 2.4%，参考源误差界 1/64 LSB。每组独立验收，限值 0.75 LSB。`,
+      `Same ${grouped(total)} simulated draws, 10 bits, cell σ 2.4%, reference bound 1/64 LSB. Separate verification at 0.75 LSB.`))+
+    hint(l('F 为参考源附加位数，B 为全扫档位预算。「真实达标」在锁定后用模型精确计算，包含部分无法判定的样本。读数均值含筛查和独立验收。','F = extra source bits, B = full scan budget. True passes use the frozen trim and include some unresolved cases. Mean reads include screening and verification.')),campaignSave())+
+    campaigns().map(([key,title])=>{
+      const cells=budget.cells.filter(c=>c.layout===key), row=budget.pairs.find(c=>c.layout===key && c.x===5 && c.y===7)
+      return panel(title,table(['F','B',l('通过','Pass'),l('未通过','Fail'),l('无法判定','Unresolved'),l('真实达标','True pass'),l('平均读数','Mean reads')],
+        cells.map(c=>[c.fraction,c.budget,grouped(c.pass),grouped(c.fail),grouped(c.unresolved),grouped(c.selectedPass),grouped(Math.round(c.reads/total))]),4)+
+        hint(l(`同片配对，只有 F4/B12 确认通过的有 ${grouped(row.onlyX)} 片，只有 F7/B4 确认通过的有 ${grouped(row.onlyY)} 片。`,
+          `Paired draws confirmed by F4/B12 alone: ${grouped(row.onlyX)}. Confirmed by F7/B4 alone: ${grouped(row.onlyY)}.`)))
+    }).join('')
+}
+
+function retestView() {
+  return panel(l('固定档位后，还需多少次转换？','How many extra conversions after trim lock?'),
+    note(l(`每行 ${grouped(campaign.total)} 片。首轮用 F4/B4，仅在无法判定时补测。分两路独立比较，分别追加局部读数和整轮 F7 扫描，都保留首轮约束。`,
+      `${grouped(campaign.total)} draws per row. Retest unresolved F4/B4 cases only. Each arm combines the original bounds with either targeted readings or an independent full F7 scan.`))+
+    hint(l('三列「待定」均为剩余无法判定的片数。新增读数取整批总和。两路使用不同的参考源误差序列。','Unresolved counts are shown after each strategy. Read totals exclude the initial scan. The arms use different reference error sequences.')),campaignSave())+
+    campaign.retest.groups.map(({name,sigma,slope,bow,offset,memory})=>{
+      const data=campaign.retest.cells.filter(c=>c.group===name)
+      const label=key=>campaigns().find(([k])=>k===key)[1]
+      return panel(name==='matched'?l('原批次','Matched cohort'):l('改变误差分布','Shifted cohort'),
+        hint(`σ ${sigma}%　·　y ${slope}%　·　r² ${bow}%　·　offset ${offset} LSB　·　ρ ${memory}`)+
+        table([l('布局','Layout'),l('首轮待定','Initial'),l('补测待定','Targeted'),l('全扫待定','Full'),l('补测读数','Extra reads'),l('全扫读数','Full reads')],
+          data.map(c=>[label(c.layout),...[c.initial.unresolved,c.focused.unresolved,c.full.unresolved,c.fineReads,c.fullReads].map(grouped)]))+
+        hint(l('只有局部补测能判定 / 只有整轮复扫能判定','Decided by targeted only / full only')+'　'+data.map(c=>label(c.layout)+' '+c.focusedOnly+' / '+c.fullOnly).join('　')))
+    }).join('')+panel(l('逐片查看原批次','Inspect a matched die'),
+      `<div class="actions">${btn('recovery',l('两次补测确认通过','Pass after two reads'))}${btn('ambiguous',l('仍无法判定','Still unresolved'))}</div>`)
+}
+
+function stressTable() {
+  const labels={constant:l('固定','Constant'),alternating:l('交替','Alternating'),drift:l('线性漂移','Drift'),
+    understated:l('低报','Understated'),restored:l('如实声明','Restored')}
+  return panel(l('批次反例检查','Batch stress test'),
+    hint(l(`每行 ${grouped(campaign.total)} 片，统计补测后的判定。前三种误差在 ±1/64 LSB 内。后两种均固定偏置 +1/8 LSB，分别声明 1/64 和 1/8。两组各自按声明值制定补测计划。`,
+      `After retest, ${grouped(campaign.total)} draws each. The first three profiles stay within ±1/64 LSB. The last two apply +1/8 LSB with bounds 1/64 and 1/8. Each bound drives its own retest plan.`))+
+    campaigns().map(([key,title])=>`<h3>${title}</h3>`+table([l('误差','Error'),l('误通过','False pass'),l('误拒绝','False fail'),l('真值越界','Outside'),l('无法判定','Unresolved')],
+      campaign.stress.filter(c=>c.layout===key).map(({name,focused:r})=>[labels[name],r.falsePass,r.falseFail,r.outside,grouped(r.unresolved)]),3)).join(''),campaignSave())
+}
+
+function biasView() {
+  const data=cache.bias??=biasCapture(), {project,actual,bias,coarse,extra}=data
+  const rows=[0,1/64,1/32,1/16,1/8,1/4].map(e=>biasReplay(data,e))
+  return panel(l('同一份读数，能给出错误的通过结论吗？','Can one record lead to a false pass?'),
+    note(l('固定仿真反例。参考源始终多输出 0.125 LSB，但首次分析只声明 ±0.015625 LSB。所有行都使用同一份已锁档记录。','Fixed simulation. The source delivers 0.125 LSB too much, while the initial analysis declares only ±0.015625 LSB. Every row reuses one frozen capture.'),true)+
+    cells([[l('模型真实峰值','True peak'),num(actual,6)+' LSB'],[l('验收限值','Limit'),project.probe.limit+' LSB'],
+      [l('阵列种子','Die seed'),project.die.seed],[l('读数 / 其中补测','Reads / extra'),grouped(coarse+extra)+' / '+extra]])+
+    table([l('声明 ±ε','Declared ±ε'),l('满足假设','Assumption'),l('下界','Lower'),l('上界','Upper'),l('判定','Decision')],
+      rows.map(r=>[r.epsilon,r.assumption?l('是','Yes'):l('否','No'),r.lower,r.upper,
+      r.decision==='pass'?l('误通过','False pass'):l('无法判定','Unresolved')]),1)+
+    hint(l(`声明实际偏置大小 ${bias} LSB 后，区间覆盖真值，但还不足以证明超限。下载档位和记录，修改误差界后在「逐片验收」重新导入 CSV。`,
+      `With the actual ${bias} LSB bound, the interval covers the truth but cannot establish failure. Download the project and record, change the bound in Verify, then reload the CSV.`)),
+    btn('biasProject',l('锁档工程 ↓','Project ↓'))+btn('biasCsv',l('偏置记录 ↓','Biased CSV ↓')))+stressTable()
+}
+
+function symmetryView() {
   return panel(l('镜像布局能抵消哪些误差？','What does symmetry cancel?'),
     note(l('固定批次实验，独立于左侧参数。10 bit，单元 σ 为 1.2%，纵向梯度 0.8%。每种条件复用相同的 4,096 组单元偏差，比较布局和 81 组修调设置。','Fixed study independent of editor. 10 bits, 1.2% cell σ and 0.8% vertical slope. The same 4,096 draws are paired across layouts, curvature and 81 trim settings.'))+
     hint(l('达标条件为 |DNL| 和 |INL| 峰值均不超过 0.75 LSB。仅表示当前模型下的模拟达标率。','Both absolute peaks must be ≤ 0.75 LSB. These are simulated pass rates.')),btn('studyJson','JSON ↓'))+
@@ -1485,13 +3051,260 @@ function studyView() {
     panel(l('复查第一片','Inspect the first draw'),hint(l('加载二次系数 0.6%、种子 16001 的阵列。改变布局后，再搜索修调量。','Load the 0.6% curvature case at seed 16001. Change placement, then repeat trim search.'))+
     `<div class="actions">${layouts().map(([key,v])=>btn('study-'+key,v)).join('')}</div>`)
 }
+
+const currentProbe=()=>cache.measure??=(imports.probe?replay(p,imports.probe):measure(p))
+const hardware=()=>cache.hardware??=fixedTest(p,d.adc,imports.pairs,precision)
+let precision=12, direction='jitterRms', selectedPoint=0, carrySource='pico'
+const getSweep=()=>cache.sweep??=sweepTest(p,d.adc,direction)
+
+function refinement(initial) {
+  const tools=btn('recovery',l('两次补测案例','Two readings'))+btn('ambiguous',l('仍未判定案例','Unresolved case'))
+  if (initial.decision!=='unresolved') return panel(l('选择性补测','Targeted retest'),hint(l('首轮结论明确，无需补测。载入右侧案例，查看如何收窄跨越限值的区间。','The first verdict is conclusive. Load an example to see how targeted readings narrow the bounds.')),tools)
+  const q=cache.refine??=refineReport(p)
+  const status=v=>({pass:l('通过','Pass'),fail:l('未通过','Fail'),unresolved:l('无法判定','Unresolved')})[v]
+  const last=q.history.at(-1)
+  return panel(l('锁定档位，仅补测临界阈值','Retest with trim frozen'),
+    `<div class="duo"><div class="stack">${cells([[l('补测结论','Retest'),status(q.decision)],[l('补测读数','Extra reads'),q.probes],[l('全量复扫读数','Full rescan'),grouped(q.fullCalls)],[l('全量复扫结论','Full verdict'),status(q.combined.decision)]])}
+    ${hint(l(`参考源附加位提高至 ${q.fine}，误差界不变。补测与全量复扫各自合并首轮证据。`,`Fine resolution uses ${q.fine} extra bits with the same error bound. Each method retains the initial capture.`))}</div>
+    <div class="stack">${q.history.map(step=>{
+      const span=Math.max(.01,initial.verification.upper-initial.verification.lower)
+      return `<div><div class="row"><b>${l('追加 ','Extra ')}${step.probes}</b><code>${num(step.lower,6)} … ${num(step.upper,6)}</code></div>
+      <div class="interval"><div style="left:${100*(step.lower-initial.verification.lower)/span}%;width:${100*(step.upper-step.lower)/span}%;background:${step.decision==='pass'?colors[2]:colors[0]}"></div>
+      <i style="left:${100*(p.probe.limit-initial.verification.lower)/span}%"></i></div></div>`
+    }).join('')}${hint(l('橙线为限值。每行保留所有既有读数的约束。','Orange marks the limit. Each row retains all previous constraints.'))}</div></div>`+
+    note(l(`补测后仍有 ${last.critical} 个码的误差上界越限。事后模型真值为 ${num(q.actual,6)} LSB。`,
+      `${last.critical} code bounds still exceed the limit. Post-test model score is ${num(q.actual,6)} LSB.`),q.decision!=='pass')+
+    `<div class="actions">${btn('refinedCsv',l('合并记录 ↓','Combined CSV ↓'))}${btn('refinedJson','JSON ↓')}</div>`,tools)
+}
+function benchView(r) {
+  const {bits,criticalEdges,queries}=cache.plan??=schedule(p,r)
+  const tools=btn('mergedCsv',l('当前记录 ↓','Capture ↓'))
+  const title=l('外部补测计划','Bench retest plan')
+  if(!queries.length) return panel(title,hint(r.decision==='unresolved'?
+    l('当前精度和误差界下，无法再生成保证收窄区间的中点。','No guaranteed midpoint refinement remains at this resolution and error bound.'):
+    l('这份记录已有结论，无需补测。','The record is conclusive. No retest needed.')),tools)
+  return panel(title,
+    note(l(`涉及 ${grouped(criticalEdges)} 条边界，下一轮共 ${grouped(queries.length)} 个电压点。请固定器件、档位和参考源，使用至少 ${bits} 个附加位，误差仍须在 ±ε 内。`,
+      `${grouped(criticalEdges)} affected edges, ${grouped(queries.length)} test voltages. Keep the device, trim and reference fixed. Use at least ${bits} extra bits, still within ±ε.`))+
+    table(['inputLsb','inputV',l('目标边界数','Edges')],queries.slice(0,6).map(q=>[q.inputLsb,num(q.inputLsb*p.vref/d.adc.size,10),q.edges.length]))+
+    hint(l('表格最多展示前 6 点。下载完整计划，每点测一次，按 code,inputLsb 回传。顺序不限，保留计划中的精确 inputLsb。','First six shown. Download all points. Return one code,inputLsb per request, in any order, preserving the exact requested inputLsb.')),
+    tools+btn('requestCsv',l('电压计划 ↓','Plan ↓'))+btn('answerImport',l('追加本轮读数','Append answers'),'primary'))
+}
+
+function displayedProbe() {
+  const initial=currentProbe()
+  if(!cache.after) return initial
+  if(!cache.combined) {
+    const {codes,inputs}=initial.verification.log
+    const {capture,decision}=cache.refine
+    const verification=assess(d.adc.size,codes.concat(capture.codes),inputs.concat(capture.inputs),p.probe.epsilon)
+    cache.combined={decision,verification}
+  }
+  return cache.combined
+}
+function probeView() {
+  const m=p.probe, r=currentProbe(), first=r.verification
+  const verdict={pass:l('通过','PASS'),fail:l('未通过','FAIL'),unresolved:l('无法判定','UNRESOLVED')}[r.decision]
+  const k=cursor
+  const setup=panel(l('已知设定电压和输出码，能否验收？','Verify from requested voltages and output codes'),
+    `<div class="controls">${field('fraction',l('参考源附加位','Extra bits'),m.fraction,1)}${field('epsilon',l('误差界 / LSB','Bound / LSB'),m.epsilon,1/64)}${field('budget',l('全扫预算','Full scans'),m.budget,1)}${field('limit',l('线性限值 / LSB','Limit / LSB'),m.limit,.05)}</div>`+
+    hint(l('假设转换单调且稳定，所有输入误差都在 ±ε 内。导入前设置误差界。CSV 表头 code,inputLsb，一行一次读数。','Assumes a stationary monotone converter and input error within ±ε. Set the bound before importing code,inputLsb records.'))+
+    note((imports.probe?l('回放结论','Replay'):l('首轮结论','Initial verdict'))+`　<b>${verdict}</b>　${num(first.lower,5)} ≤ max(|DNL|, |INL|) ≤ ${num(first.upper,5)} LSB`,r.decision!=='pass'),
+    btn('probeImport',l('回放外部记录','Load capture'))+(imports.probe?btn('simulation',l('返回仿真','Simulate')):btn('probeCsv',l('验收记录 ↓','Capture ↓')))+btn('probeJson','JSON ↓'))
+  const selection=imports.probe?note(l(`外部区间回放，共 ${grouped(r.calls)} 次读数。结果不依赖仿真阵列。CSV 无法证明器件身份、档位或采集独立性。`,`External interval replay of ${grouped(r.calls)} readings, independent of the simulation. The CSV cannot establish device identity, trim or independent acquisition.`),true):
+    panel(l('先筛档，再锁定并独立复测','Screen, freeze and retest'),
+      `<div class="duo"><div class="stack">${cells([[l('最高位 / 次高位','MSB / next'),r.choice.x+' / '+r.choice.y+' Cᵤ'],[l('总转换次数','Reads'),grouped(r.calls)],[l('排除 / 未全扫','Pruned / deferred'),r.pruned+' / '+r.deferred],[l('全扫 / 验收','Scans / retest'),r.scans+' / 1']])}
+      <div>${hint(l('相对全档逐码扫描的读数比例','Reads vs exhaustive scan')+'　'+num(100*r.calls/r.exhaustive,1)+'%')}${bar(r.calls,r.exhaustive,colors[0])}</div></div>
+      <div>${table([l('修调','Trim'),l('评分下界','Low'),l('上界','High')],r.grid.filter(c=>c.status==='measured').map(c=>[(c===r.choice?'✓ ':'')+c.x+' / '+c.y,num(c.lower,4),num(c.upper,4)]))}</div></div>`+
+      hint(l('筛查主要进位附近的阈值，再逐码测量有潜力的档位。按评分上界选档，独立验收不参与选档。','Probe carry regions, then scan promising settings. Select the smallest upper bound. A new capture determines the verdict.'))+
+      note(l(`事后核对 · 模型真值 ${num(r.actual,5)}，全档最优 ${num(r.oracle.value,5)}。这次选择比最优多 ${num(r.actual-r.oracle.value,5)} LSB，测量给出的损失上界为 ${num(r.regretBound,5)} LSB。`,
+       `Post-test · True score ${num(r.actual,5)}, grid optimum ${num(r.oracle.value,5)}. Excess ${num(r.actual-r.oracle.value,5)} LSB vs a measured bound of ${num(r.regretBound,5)} LSB.`)),
+      btn('takeProbe',l('应用档位 →','Apply trim →'),'primary'))
+  const retest=imports.probe?benchView(r):refinement(r)
+  const {verification:t,decision}=displayedProbe()
+  const min=t.lo.slice(0,-1).map((v,i)=>v-i),max=t.hi.slice(0,-1).map((v,i)=>v-i)
+  const minDnl=min.map((_,i)=>Math.max(0,t.lo[i+1]-t.hi[i])-1)
+  const maxDnl=max.map((_,i)=>t.hi[i+1]-t.lo[i]-1)
+  const metric=cache.dnl?'DNL':'INL'
+  const switches=(cache.refine?.probes?
+    btn('beforeBounds',l('首轮','Before'),cache.after?'':'active')+btn('afterBounds',l('补测后','After'),cache.after?'active':''):'')+
+    btn('inlBounds','INL',cache.dnl?'':'active')+btn('dnlBounds','DNL',cache.dnl?'active':'')
+  const fit=cache.envelope??=bestEnvelope(t)
+  return setup+retest+selection+panel(l('逐码验收区间','Per-code bounds'),
+    `<div class="row"><div class="actions">${switches}</div><code>${num(t.lower,7)} ≤ S ≤ ${num(t.upper,7)} LSB</code></div>`+
+    cells([['INL / LSB',num(min[k],5)+' … '+num(max[k],5)],['DNL / LSB',num(Math.max(0,t.lo[k+1]-t.hi[k])-1,5)+' … '+num(t.hi[k+1]-t.lo[k]-1,5)],
+      [l('最小码宽下界','Min. width bound'),num(t.minWidth,5)],[l('未证实正宽度的码','Possibly empty'),t.unresolved]])+
+    legend([metric+l(' 下界',' lower'),metric+l(' 上界',' upper')])+graph(cache.dnl?[minDnl,maxDnl]:[min,max],{...span(),title:metric+' bounds'})+
+    `<div class="row">${field('cursor',l('码值','Code'),cursor,1)}${btn('zoom',zoom?l('全图','Full'):l('放大','Zoom'))}${btn('code-'+(decision==='fail'?t.witness:t.worst),l('定位限制码','Limiting code'))}</div>`+
+    range('cursor','Code',cursor,d.adc.size-1)+
+    hint(l(`所有边界同时满足闭区间约束时，最低可达评分约为 ${num(fit.high,7)} LSB。拟合曲线只代表一种边界组合，不能作为实测值。`,`Minimum score under all closed bounds ≈ ${num(fit.high,7)} LSB. The fit is one possible curve under the relaxation, not a measurement.`)),
+    btn('boundsCsv',l('区间 CSV ↓','Bounds CSV ↓'))+btn('envelopeCsv',l('联合拟合 ↓','Fit CSV ↓')))
+}
+
+let tickIndex=15
+function timing() {
+  const r=trace[tickIndex], count=20
+  const first=Math.max(0,Math.min(trace.length-count,tickIndex-15))
+  const data=trace.slice(first,first+count)
+  let svg=`<svg role="img" aria-label="RTL trace" viewBox="0 0 875 294" data-cycle-start="${first}"><rect width="875" height="294" fill="#101f36"/>`
+  const X=i=>112+37*i
+  for (const [i,v] of data.entries()) {
+    const x=X(i)
+    svg+=`<path d="M${x} 26 v255" stroke="#29405b"/><text x="${x+18}" y="19" fill="#bdd0ed" text-anchor="middle">${v.cycle}</text>`
+  }
+  const signals=['reset','start','compare','busy','trial','valid','code','fixedReady','fixedWord','romWord']
+  for (const [j,key] of signals.entries()) {
+    const color=key==='reset'?'#ffc18b':j<3?'#a6b9ff':'#6cd7ec',y=43+25*j
+    svg+=`<text x="10" y="${y+3}" fill="#dee9ff">${key}</text>`
+    if (['code','trial','fixedWord','romWord'].includes(key)) {
+      let start=0
+      for(let end=1;end<=count;end++) {
+        if(end<count && data[end][key]===data[start][key] && data[end].fixedReady===data[start].fixedReady) continue
+        const x=X(start), w=X(end)-x
+        const val=key.endsWith('Word')&&!data[start].fixedReady?'—':data[start][key]
+        svg+=`<path d="M${x} ${y} l4 -9 h${w-8} l4 9 -4 9 h-${w-8}Z" fill="#1e3652" stroke="#486684"/><text fill="#e7f7ff" text-anchor="middle" font-size="10" x="${x+w/2}" y="${y+3}">${val}</text>`
+        start=end
+      }
+    } else {
+      let path=`M${X(0)} ${y+(data[0][key]?-7:7)}`
+      data.forEach((v,i)=>path+=`V${y+(v[key]?-7:7)} H${X(i+1)}`)
+      svg+=`<path d="${path}" stroke="${color}" stroke-width="1.6" fill="none"/>`
+    }
+  }
+  svg+=`<rect x="${X(tickIndex-first)}" y="4" width="37" height="276" rx="4" fill="#f5b34f22" stroke="#ffbf68"/></svg>`
+  const state=r.reset?l('同步复位','Reset'):r.valid?l('输出码有效','Valid code'):r.fixedReady?l('重建结果有效','Reconstruction ready'):r.busy?l('逐位转换','Converting'):l('空闲','Idle')
+  return panel(l('时钟回放 · Icarus Verilog','Clock trace · Icarus Verilog'),
+    hint(l('固定记录来自 gradient 工程的前 65 拍，包含中途复位及背靠背转换。每列是上升沿后 1 ns 的读数，不随左侧工程变化。','First 65 cycles of the gradient co-simulation, sampled 1 ns after each rising edge. Includes abort and consecutive conversions. Independent of the editor.'))+
+    `<div class="timing">${svg}</div><div class="row"><b>${l('第 ','Cycle ')}${r.cycle} · ${state}</b><div class="actions">${btn('tick-3',l('复位','Reset'))}${btn('tick-14','valid') }${btn('tick-15','ready')}</div></div>`+
+    range('tick','Clock sample',tickIndex,trace.length-1)+cells([['trial / code',r.trial+' / '+r.code],['fixed / ROM · LSB',r.fixedReady?(r.fixedWord/64)+' / '+(r.romWord/64):'—']])+
+    hint(l('第 15 拍输出原码 512。第 16 拍，两条校准通路同时输出 32657 / 64 LSB，控制器也在这一拍接受下一次转换。','Cycle 15 delivers code 512. At cycle 16 both paths return 32657 / 64 LSB while the next conversion starts.')),
+    btn('clockCsv','CSV ↓'))
+}
+
+function fixedView() {
+  const control=`<label>${l('系数小数位 ','Fractional bits ')}${select('precision',precision,[6,8,10,12,14,16].map(i=>[i,i]))}</label>`
+  let report
+  try { report=hardware() } catch(e) { return panel('RTL',note(e.message,true),control) }
+  const {fixed:f,metrics:r}=report
+  const trace=correctCode(cursor,f)
+  const value=trace.value
+  const original=(imports.pairs||getFit().learned).lut[cursor]
+  return panel(l('定点逐位校正器','Fixed-point bit correction'),
+    hint((imports.pairs?l('使用外部配对系数。','Using imported pair coefficients. '):l('使用模拟配对系数。','Using simulated coefficients. '))+
+      l('两条路径都输出 6 位小数。逐码等权比较与浮点校准的偏差。','Both paths use six output fractional bits. Each code has equal weight against floating-point correction.'))+
+    table([l('实现','Path'),l('数据位数','Stored bits'),'RMS / LSB',l('峰值 / LSB','Peak / LSB'),l('饱和','Clipped')],
+      [['ROM',grouped(r.romStorageBits),num(r.romRms,6),num(r.romPeak,6),r.romSaturated],
+       [l('按位求和','Bit terms'),grouped(r.weightedStorageBits),num(r.fixedRms,6),num(r.fixedPeak,6),r.fixedSaturated]])+
+    note(l(`两种实现有 ${r.disagreements} 个输出字不同。存储位数比 ${num(r.storageReduction,2)}∶1，仅统计系数与表项，不含加法器、布线或寄存器。`,
+      `${r.disagreements} output words differ. Storage ratio ${num(r.storageReduction,2)}:1 counts table and coefficient bits only. Adders, registers and routing are excluded.`))+
+    `<div class="actions">${btn('parameters','Verilog ↓','primary')}${btn('weights',l('系数 ↓','Coefficients ↓'))}${btn('rom','ROM ↓')}</div>`,control)+
+    panel(l('按位累加','Bit contributions'),
+      `<div class="row">${field('cursor',l('输入码','Input code'),cursor,1)}<b>${cursor.toString(2).padStart(d.adc.bits,'0')}</b></div>`+range('cursor','Code',cursor,d.adc.size-1)+
+      cells([[l('输出字','Output word'),'0x'+trace.word.toString(16)],[l('整数累加器','Accumulator'),trace.accumulator],[l('浮点 / LSB','Float / LSB'),num(original,6)],[l('定点 / LSB','Fixed / LSB'),num(value,6)]])+
+      table(['Bit',l('浮点系数','Float'),l('有符号整数','Signed word'),l('带符号贡献','Contribution')],Array.from(f.quantized,(v,i)=>[i?'B'+(f.bits-i):'DC',num(f.sourceCoefficients[i],7),v,(!i||(cursor&(f.size>>i)))?v:-v])))
+}
+function sweepView() {
+  const options=[['jitterRms',l('孔径抖动 / ps','Jitter / ps')],['requestedFrequency',l('输入频率 / kHz','Frequency / kHz')],['comparatorNoiseRms',l('比较噪声 / LSB','Noise / LSB')]]
+  const tools=select('direction',direction,options).replace('<select','<select aria-label="Sweep"')
+  let s
+  try { s=getSweep() } catch(e) { return panel('ENOB',note(e.message,true),tools+btn('tab-fft','FFT')) }
+  const x=i=>direction==='requestedFrequency'?s.points[i].tone.toneFrequency/1000:s.values[i]*(direction==='jitterRms'?1e12:1)
+  const k=selectedPoint, a=s.points[k], target=s.threshold.targetEnobBits
+  const hit=s.points.findIndex(point=>point.calibrated.enobBits.median<=target)
+  const crossing=hit>0?num(x(hit-1),5)+' … '+num(x(hit),5):l('扫描内未达到','Not reached')
+  const label=options.find(opt=>opt[0]===direction)[1]
+  const raw=s.points.map(pt=>pt.raw.enobBits.median),cal=s.points.map(pt=>pt.calibrated.enobBits.median)
+  const low=s.points.map(pt=>pt.calibrated.enobBits.p05),high=s.points.map(pt=>pt.calibrated.enobBits.p95)
+  const lower=Math.floor(Math.min(...raw,...low,target)-.1),upper=Math.ceil(Math.max(...raw,...high)+.1)
+  return panel(l('动态性能扫描','Dynamic sweeps'),
+    hint(l(`纯仿真 · 每点 6 条独立噪声记录，${a.length} 点相干采样，矩形窗。横轴按测试点等距排列，点击读取实际值。`,
+      `Simulation · Six noise records per point, ${a.length} coherent samples, rectangular window. The horizontal axis shows equally spaced tests. Select to inspect.`))+
+    cells([[label,num(x(k),5)],[l('下降 1 bit 的首个区间','First 1-bit drop'),crossing],['ENOB · '+l('原始 → 校准','raw → fit'),num(raw[k])+' → '+num(cal[k])],['P05 … P95',num(low[k])+' … '+num(high[k])]])+
+    legend([l('原始','Raw'),l('位校准','Corrected'),l('下降 1 bit','−1 bit')])+
+    graph([raw,cal,cal.map(()=>target)],{title:'ENOB',axis:x,action:'point',cursor:k,min:lower,max:upper,height:246})+
+    range('point',label,k,raw.length-1)+hint(l('分位数描述各次采集的离散程度。阈值相对首个校准中位数定义。改变频谱页的采样率、输入周期和固定噪声后可重跑。','Percentiles describe capture spread. Drop is relative to the first corrected median. Change rate, cycles or fixed noise on the spectrum tab.')),
+    tools+btn('sweepJson','JSON ↓'))+panel(l('逐点读数','Readings'),
+      table([label,'f / kHz','ENOB','ENOB*','P05*','P95*','SINAD* / dB'],s.points.map((pt,i)=>[btn('point-'+i,num(x(i),5),'link'),num(pt.tone.toneFrequency/1000),num(raw[i]),num(cal[i]),num(low[i]),num(high[i]),num(pt.calibrated.sinadDb.median)]),k)+
+      hint(l('* 表示逐位回归后的结果，未标分位的列为中位数。','* denotes bit correction. Values are medians unless labeled otherwise.')),btn('tab-fft','FFT →'))
+}
+function currentCarry() {
+  return carryReport(carrySource==='pico'?pico:carryGroups(carrySource==='hist'?getHist().dnl:d.static.dnl))
+}
+function carryView() {
+  const r=currentCarry(), publicData=carrySource==='pico'
+  const source=select('carrySource',carrySource,[['pico',l('Pico 公开数据','Published Pico')],['model',l('当前阵列','Current die')],['hist',l('码密度结果','Histogram')]]).replace('<select','<select aria-label="DNL source"')
+  const max=Math.max(1,...r.rows.map(row=>Math.abs(row.mean)))
+  const pretty=x=>x===null?'—':num(x,5)
+  return panel(l('哪一位进位时，码宽突变？','Which carries predict wide codes?'),
+    (publicData?note(l('独立公开记录 · Raspberry Pi Pico，12 位。仅使用原文 DNL 图的分组统计，不是本机实测。','Published 12-bit Raspberry Pi Pico ADC. Aggregated DNL chart values, measured by the source author.')):'')+
+    cells([[l('最大绝对均值组','Largest mean magnitude'),'B'+r.peak.bit+' · '+pretty(r.peak.mean)+' LSB'],[l('留出覆盖','Tested / observed'),r.held+' / '+r.count],[l('预测 DNL = 0 的 RMS','Zero model RMS'),pretty(r.zero)],[l('分组预测 RMS','Carry model RMS'),pretty(r.rms)]])+
+    `<div class="carry">${r.rows.map(q=>`<div><b>B${q.bit}</b><div><i style="width:${50*Math.abs(q.mean)/max}%;left:${q.mean<0?50-50*Math.abs(q.mean)/max:50}%;background:${q.mean<0?colors[1]:colors[0]}"></i></div><code>${pretty(q.mean)}</code></div>`).join('')}</div>`+
+    hint(l('将码 k 按 k+1 末尾的二进制零个数分组。每次留出四分之一码域，用其余区域的同组均值预测。训练区没有同组数据时不评分。','Group code k by trailing zeroes in k+1. Hold out one quarter of the code range and predict from the other quarters. Unseen groups remain unscored.')),
+    source+btn('carryJson','JSON ↓'))+
+    panel(l('按区域复核','Regional check'),table(['Bit','N','μ','σ','Q1','Q2','Q3','Q4'],r.rows.map(g=>['B'+g.bit,g.count,pretty(g.mean),pretty(g.sd),...g.regions.map(pretty)]),r.peak.bit)+
+      hint(l('Q1–Q4 是各四分之一码域中的分组均值。相同的异常模式可由多种电路效应引起，不能据此唯一确定电容值。','Q1–Q4 are regional means. Several circuit effects can produce a similar pattern. Capacitor values are not uniquely identified.'))+
+      (publicData?`<a href="${pico.url}" target="_blank" rel="noreferrer">Markomo · ADC DNL · 2021 ↗</a>`:''))
+}
+
+
+let layoutIndex=6,layoutCase=2,layoutSeed=layoutData.report.first
+const placementRows=()=>comparePlacement(layoutData.plans,layoutSeed,layoutData.report.cases[layoutCase].setting)
+function exportMask(row) {
+  const keys=['column','row','bit','dummy']
+  const n=sequence(1024)
+  return csv(keys,[n.map(i=>i%32),n.map(i=>Math.floor(i/32)),n.map(i=>9-row.banks[i]),n.map(i=>+(row.banks[i]===10))])
+}
+function layoutsView() {
+  const {report,plans}=layoutData
+  const current=report.cases[layoutCase]
+  const {sigma,slope,bow,twist,quartic}=current.setting
+  const names=layouts().map(x=>x[1]).concat(plans.map(p=>'λ = '+p.penalty))
+  const data=placementRows()
+  function card(i) {
+    const r=data[i], s=current.rows[i]
+    return panel(names[i],`<div class="eyebrow">${r.cuts} / 1984　${l('跨组邻接边','Bank boundaries')}</div>
+      <div class="canvas"><canvas data-mask="${i}" role="img" aria-label="${names[i]}"></canvas></div>`+
+      cells([[l('本片最坏误差','Die score'),num(r.score,5)],[l('本片缺码','Missing'),r.missing],[l('批次通过','Batch pass'),num(100*s.pass/report.total,2)+'%'],['P95 / LSB',num(s.p95,4)]]),
+      btn('mask-'+i,'CSV ↓'),'dark')
+  }
+  const labels=l(['仅随机偏差','一次与二次项','加入交叉与四次项','反转部分空间项'],['Random only','Slope & curvature','Cross & quartic','Reversed field'])
+  const row=current.rows[layoutIndex]
+  return panel(l('同一片上，怎样分配 1,024 个电容？','Place 1,024 cells on the same field'),
+    `<div class="controls"><label>${l('误差场','Field')}${select('layoutCase',layoutCase,labels.map((v,i)=>[i,v]))}</label>
+    <label>${l('对照方案','Compare with')}${select('layoutIndex',layoutIndex,names.map((v,i)=>[i,v]).filter(([i])=>i!==2))}</label>${field('layoutSeed',l('位置误差种子','Site seed'),layoutSeed,1)}</div>`+
+    hint(l('独立 10 位实验，固定为 32 × 32。λ 增大时，更重视减少不同组之间的相邻边数。颜色对应从最高位到哑元的不同分组。','Standalone 10-bit, 32 × 32 study. Larger λ favors fewer boundaries between banks. Colors denote bit groups and the dummy.'))+
+    `<div class="legend">${palette.slice(0,10).map((c,i)=>`<span><i class="dot" style="background:${c}"></i>B${9-i}</span>`).join('')}<span>□ Dummy</span></div>`,
+    btn('nextSite',l('下一片 →','Next die →')))+
+    `<div class="duo">${card(2)}${card(layoutIndex)}</div>`+
+    panel(l('位置误差配对复核','Paired site variations'),
+      note(l(`同一批 ${grouped(report.total)} 组位置偏差中，仅右侧方案达标 ${grouped(row.onlyThis)} 组，仅交织达标 ${grouped(row.onlyWoven)} 组。判据为 DNL 和 INL 的绝对峰值均不超过 ${report.limit} LSB。`,
+        `Among ${grouped(report.total)} shared draws, ${grouped(row.onlyThis)} passed only on the right and ${grouped(row.onlyWoven)} only with interleaving. Both absolute peaks must be ≤ ${report.limit} LSB.`))+
+      table([l('分组','Layout'),l('跨组边数','Cuts'),l('达标','Pass'),l('有缺码','Missing'),l('均值','Mean'),'P95','Max'],current.rows.map((r,i)=>[names[i],r.cuts,grouped(r.pass),grouped(r.missing),num(r.mean),num(r.p95),num(r.max)]),layoutIndex)+
+      hint(`σ = ${sigma}% · y = ${slope}% · x²+y² = ${bow}% · xy = ${twist}% · x⁴+y⁴ = ${quartic}%`)+
+      hint(l('空间偶次项减去全阵列均值。跨组边数仅为几何统计，不等于实际布线长度、面积或寄生。表中误差单位为 LSB。','Even terms are mean-centered. Boundary counts are geometric and do not measure routing length, area or parasitics. Scores in LSB.')),btn('layoutJson','JSON ↓'))
+}
+function drawLayouts() {
+  const maps=placementRows()
+  for (const c of document.querySelectorAll('[data-mask]')) {
+    const {banks}=maps[+c.dataset.mask]
+    c.width=768; c.height=768
+    const ctx=c.getContext('2d')
+    for (let i=0;i<banks.length;i++) {
+      ctx.fillStyle=banks[i]===10?'#fff':palette[banks[i]]
+      ctx.fillRect(24*(i%32)+1,24*Math.floor(i/32)+1,22,22)
+    }
+  }
+}
+
 function render(full=true) {
   const fold=$('#banks')?.open
   const active=document.activeElement
   const key=active?.dataset.field,action=active?.dataset.action
   if (full) { controls(); metrics(); if (fold) $('#banks').open=true }
-  $('#view').innerHTML=({array:arrayView,static:staticView,density:densityView,fit:fitView,fft:fftView,trim:trimView,study:studyView})[tab]()
+  $('#view').innerHTML=({array:arrayView,rc:rcView,static:staticView,density:densityView,fit:fitView,fft:fftView,trim:trimView,study:studyView,
+    probe:probeView,fixed:()=>timing()+fixedView(),carry:carryView,sweep:sweepView,layout:layoutsView})[tab]()
   if (tab==='array') drawMap()
+  if (tab==='layout') drawLayouts()
   if (key||action) {
     const target=key?$(`[data-field="${key}"][type="${active.type}"]`)||$(`[data-field="${key}"]`):$(`[data-action="${action}"]`)
     target?.focus({preventScroll:true})
@@ -1500,6 +3313,7 @@ function render(full=true) {
 function reset(next,name='',which=tab) {
   const checked=inspect(next)
   p=next; d=checked; id=name; tab=which
+  rcSettings={...rcDefaults}
   imports={}; cache={}; focusCell=null; zoom=false; bit=0; probeIndex=null
   input=+(d.adc.size*.49834).toFixed(2)
   cursor=d.adc.size/2-1; bin=Math.round(p.fft.cycles)
@@ -1514,7 +3328,23 @@ function download(file,body) {
 const save=(file,value)=>download(file+'.json',JSON.stringify(value,null,2)+'\n')
 function edit(key,value) {
   if (key==='preset') return reset(preset(value),value,intro[value])
-  if (key==='cursor') cursor=bound(value,0,d.adc.size-1,'Code',true)
+  if (key==='direction') { direction=value; selectedPoint=0; cache.sweep=null }
+  else if (key==='layoutCase') layoutCase=Number(value)
+  else if (key==='layoutIndex') layoutIndex=Number(value)
+  else if (key==='layoutSeed') layoutSeed=bound(value,0,4294967295,'Site seed',true)
+  else if (key==='precision') { precision=Number(value); cache.hardware=null }
+  else if (key==='carrySource') carrySource=value
+  else if (key==='point') selectedPoint=value
+  else if (key==='tick') tickIndex=value
+  else if (key==='rcTime') rcTime=Number(value)
+  else if (key==='rcBottom') rcBottom=Number(value)
+  else if (Object.hasOwn(rcDefaults,key)) {
+    const settings={...rcSettings,[key]:value}
+    cache.net=circuit(p,settings)
+    rcSettings=settings
+    cache.rcCurve=null
+  }
+  else if (key==='cursor') cursor=bound(value,0,d.adc.size-1,'Code',true)
   else if (key==='bin') bin=bound(value,0,p.fft.length/2,'Bin',true)
   else if (key==='input') input=bound(value,0,d.adc.size,'Input')
   else {
@@ -1526,7 +3356,8 @@ function edit(key,value) {
     else if (Object.hasOwn(next.fft,key)) {
       next.fft[key]=value
       if (key==='length') next.fft.cycles=Math.min(value/2-1,next.fft.cycles)
-    } else if (Object.hasOwn(next.test,key)) next.test[key]=value
+    } else if (Object.hasOwn(next.probe,key)) next.probe[key]=value
+    else if (Object.hasOwn(next.test,key)) next.test[key]=value
     else if (Object.hasOwn(next.die,key)) next.die[key]=value
     else throw Error('Unknown control')
     if (key==='bits') return reset(next)
@@ -1550,8 +3381,13 @@ async function loadFile(file,kind) {
   check(file.size<=8388608,'Maximum file size 8 MiB')
   const body=await file.text()
   if (kind==='open') return reset(JSON.parse(body.replace(/^\uFEFF/,'')))
-  const {codes,values}=readCsv(body,({countsImport:'code,count',codesImport:'code',pairsImport:'code,inputLsb'})[kind],d.adc.size)
-  if (kind==='countsImport') {
+  const {codes,values}=readCsv(body,({countsImport:'code,count',codesImport:'code',pairsImport:'code,inputLsb',probeImport:'code,inputLsb',answerImport:'code,inputLsb'})[kind],d.adc.size)
+  if (kind==='answerImport') {
+    imports={probe:combineReadings(p,imports.probe,{codes,values})}
+  } else if (kind==='probeImport') {
+    replay(p,{codes,values})
+    imports={probe:{codes,values}}
+  } else if (kind==='countsImport') {
     histogram(p,d.adc,values)
     imports={counts:values}
   } else if (kind==='pairsImport') {
@@ -1565,9 +3401,23 @@ async function loadFile(file,kind) {
   render()
 }
 function act(key) {
+  if(key.startsWith('inspectRc-')) {
+    const example=preset('woven')
+    example.die.seed=campaign.rc.first
+    reset(example,'','rc')
+    rcSettings={...campaign.rc.settings[Number(key.slice(10))]}
+    cache={}
+    render()
+    $('#view').scrollIntoView({block:'start'})
+    return
+  }
+  if (key.startsWith('chapter-')) { chapter=key.slice(8);return render(false) }
   if (key.startsWith('tab-')) { tab=key.slice(4); return render() }
+  if (key.startsWith('mask-')) return download(key+'.csv',exportMask(placementRows()[Number(key.slice(5))]))
   if (key.startsWith('bit-')) { bit=Number(key.slice(4)); probeIndex=null }
   else if (key.startsWith('code-')) cursor=Number(key.slice(5))
+  else if (key.startsWith('point-')) selectedPoint=Number(key.slice(6))
+  else if (key.startsWith('tick-')) tickIndex=Number(key.slice(5))
   else if (key.startsWith('pick-')) focusCell=Number(key.slice(5))
   else if (key.startsWith('layout-')) return edit('layout',key.slice(7))
   else if (key.startsWith('study-')) {
@@ -1606,6 +3456,52 @@ function act(key) {
     case 'lut': return download('lut.csv',csv(['code','centerLsb'],[sequence(d.adc.size),(imports.pairs||getFit().learned).lut]))
     case 'rom': return download('centers.mem',encodeRom((imports.pairs||getFit().learned).lut).text)
     case 'studyJson': return save('study',study)
+    case 'rcReset': rcSettings={...rcDefaults};cache.net=cache.rcCurve=null;break
+    case 'rcSetup': return save('rc',{input,settings:rcSettings})
+    case 'rcBatchJson': return save('rc-batch',campaign.rc)
+    case 'rcSteps': {
+      const keys=['ps','dac','target']
+      const {wave}=cache.net.trace(input)
+      return download('transient.csv',csv(keys,keys.map(key=>wave.map(r=>r[key]))))
+    }
+    case 'rcLimits': {
+      const {edges,error}=cache.rcCurve
+      return download('edge-shift.csv',csv(['edge','dcLsb','transientLsb','shiftLsb'],[sequence(edges.length),edges.map((x,i)=>x-error[i]),edges,error]))
+    }
+    case 'campaignJson': return save('campaign',campaign)
+    case 'biasCsv': {
+      const {log}=cache.bias
+      return download('bias.csv',csv(['code','inputLsb'],[log.codes,log.inputs]))
+    }
+    case 'biasProject': return save('bias',cache.bias.project)
+    case 'nextSite': layoutSeed=(layoutSeed+1)>>>0; break
+    case 'layoutJson': return save('placement',layoutData)
+    case 'clockCsv': {
+      const keys=Object.keys(trace[0])
+      return download('clock.csv',csv(keys,keys.map(k=>trace.map(r=>r[k]))))
+    }
+    case 'answerImport': case 'probeImport': return pickFile(key)
+    case 'inlBounds': case 'dnlBounds': cache.dnl=key==='dnlBounds';break
+    case 'beforeBounds': case 'afterBounds': cache.after=key==='afterBounds';cache.envelope=null;break
+    case 'envelopeCsv': return download('envelope.csv',envelopeCsv(displayedProbe()))
+    case 'requestCsv': return download('plan.csv',requestsCsv(p,currentProbe()))
+    case 'mergedCsv': return download('capture.csv',csv(['code','inputLsb'],[imports.probe.codes,imports.probe.values]))
+    case 'recovery': return reset(preset('recover'),'recover','probe')
+    case 'ambiguous': return reset(preset('ambiguous'),'ambiguous','probe')
+    case 'refinedCsv': return download('refined.csv',refinedCsv(p))
+    case 'refinedJson': return save('refinement',cache.refine)
+    case 'probeCsv': return download('verification.csv',verificationCsv(currentProbe()))
+    case 'probeJson': return save('verification',{project:p,result:compactProbe(currentProbe())})
+    case 'boundsCsv': return download('bounds.csv',limitsCsv(displayedProbe()))
+    case 'takeProbe': {
+      const next=structuredClone(p), {x,y}=currentProbe().choice
+      next.die.trim.splice(0,2,x,y)
+      return reset(next,'','static')
+    }
+    case 'carryJson': return save('carry',{source:carrySource,report:currentCarry()})
+    case 'sweepJson': return save('sweep',{project:p,result:getSweep()})
+    case 'parameters': return download('coefficients.vh',hardware().fixed.verilogParameters+'\n')
+    case 'weights': return download('coefficients.mem',hardware().fixed.memoryText)
     case 'best': case 'apply': case 'clearTrim': {
       const next=structuredClone(p)
       next.die.trim=key==='clearTrim'?Array(d.adc.bits).fill(0):key==='best'||focusCell===null?getGrid().best.trim:getGrid().grid[focusCell].trim
@@ -1651,6 +3547,13 @@ document.addEventListener('click',event=>{
   try {
     const button=el.closest('[data-action]')
     if (button) return act(button.dataset.action)
+    const timingPlot=el.closest('[data-cycle-start]')
+    if (timingPlot) {
+      const rect=timingPlot.getBoundingClientRect()
+      const pos=((event.clientX-rect.left)*875/rect.width-112)/37
+      if (pos>=0 && pos<20) return edit('tick',Number(timingPlot.dataset.cycleStart)+Math.floor(pos))
+      return
+    }
     const plot=el.closest('[data-chart]')
     if (plot) {
       const {chart,start,end}=plot.dataset
@@ -1661,7 +3564,7 @@ document.addEventListener('click',event=>{
       if (chart==='bit') return act('bit-'+k)
       return edit(chart,k)
     }
-    if (el.tagName==='CANVAS') {
+    if (el.tagName==='CANVAS' && tab==='array') {
       const rect=el.getBoundingClientRect()
       const index=(value,n)=>Math.min(n-1,Math.max(0,Math.floor(value*n)))
       const x=index((event.clientX-rect.left-6)/(rect.width-12),d.cols)
@@ -1672,6 +3575,7 @@ document.addEventListener('click',event=>{
 })
 window.addEventListener('hashchange',()=>{
   const key=location.hash.slice(1)
+  if (chapters.includes(key)) { chapter=key; return act('tab-study') }
   if (presets.includes(key)) reset(preset(key),key,intro[key])
   if (tabs.includes(key)) act('tab-'+key)
 })
