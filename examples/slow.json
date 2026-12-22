@@ -38,5 +38,11 @@
     "seed": 62017,
     "centerPct": 50,
     "spanPct": 103
+  },
+  "probe": {
+    "fraction": 4,
+    "epsilon": 0.015625,
+    "budget": 4,
+    "limit": 0.75
   }
 }

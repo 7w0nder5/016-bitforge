@@ -1,0 +1,48 @@
+{
+  "format": "bitforge.v1",
+  "vref": 2.048,
+  "die": {
+    "bits": 10,
+    "layout": "mirror",
+    "sigma": 2.4,
+    "slope": 0.8,
+    "bow": 0.6,
+    "seed": 2616008,
+    "trim": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "offset": 0.08,
+    "memory": 0.00025
+  },
+  "fft": {
+    "length": 4096,
+    "sampleRate": 1000000,
+    "cycles": 173,
+    "amplitudePct": 96,
+    "noise": 0,
+    "jitterPs": 0,
+    "window": "rectangular"
+  },
+  "test": {
+    "kind": "uniform",
+    "samples": 262144,
+    "seed": 16001793,
+    "centerPct": 50,
+    "spanPct": 103
+  },
+  "probe": {
+    "fraction": 4,
+    "epsilon": 0.015625,
+    "budget": 4,
+    "limit": 0.75
+  }
+}

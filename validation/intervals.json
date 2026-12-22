@@ -1,0 +1,53 @@
+{
+  "scipy": "1.18.1",
+  "cases": [
+    {
+      "example": "gradient",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 1.171875,
+      "maxScore": 1.265625,
+      "scoreDifference": 0.0
+    },
+    {
+      "example": "curve",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 0.296875,
+      "maxScore": 0.40625,
+      "scoreDifference": 0.0
+    },
+    {
+      "example": "recover",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 0.59375,
+      "maxScore": 0.78125,
+      "scoreDifference": 0.0
+    },
+    {
+      "example": "ambiguous",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 0.65625,
+      "maxScore": 0.84375,
+      "scoreDifference": 0.0
+    },
+    {
+      "example": "slow",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 2.03125,
+      "maxScore": 2.15625,
+      "scoreDifference": 0.0
+    },
+    {
+      "example": "ideal",
+      "rows": 14322,
+      "maxBoundError": 0.0,
+      "lpScore": 0.0,
+      "maxScore": 0.15625,
+      "scoreDifference": 0.0
+    }
+  ]
+}

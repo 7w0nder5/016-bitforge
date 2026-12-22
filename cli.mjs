@@ -5,6 +5,11 @@ import { inspect, readCsv, csv } from './src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from './src/lab.mjs'
 import { study } from './src/study.mjs'
 import { encodeRom } from './src/rom.mjs'
+import { carryGroups, carryReport } from './src/carry.mjs'
+import { pico } from './src/pico.mjs'
+import { biasCapture, biasReplay } from './src/bias.mjs'
+import { combineReadings, requestsCsv, envelopeCsv } from './src/bench.mjs'
+import { measure, replay, compactProbe, limitsCsv, verificationCsv, sweepTest, refineReport, refinedCsv } from './src/experiments.mjs'
 
 const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   summary       capacitor weights and static error
@@ -21,6 +26,19 @@ const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   codes-csv     simulated sine record
   fft [CSV]     dynamic metrics on simulated or imported code
   bins-csv [CSV] spectrum
+  probe [CSV]   select trim and verify, or assess external code,inputLsb
+  probe-csv     export independent verification capture
+  refine        adaptive verification of the frozen trim
+  refine-csv    combined coarse and focused capture
+  bounds-csv [CSV] per-code bounds on thresholds, DNL and INL
+  envelope-csv [CSV] best simultaneous fit to the closed bounds
+  plan-csv CSV   next set of test voltages for one fixed trim
+  merge-csv CSV ANSWERS  validate and append a batch of code,inputLsb
+  sweep [axis]  jitterRms, comparatorNoiseRms or requestedFrequency
+  carry [CSV]   carry groups from exact DNL or measured counts
+  pico          published Pico carry-group replay (no project argument)
+  bias          fixed reference bias and declared bounds (no project argument)
+  bias-csv      export the biased capture (no project argument)
   study         built-in matched study (no project argument)`
 const read=file=>readFileSync(file,'utf8').replace(/^\uFEFF/,'')
 const metrics=({frequencyHz,magnitudeDbc,...rest})=>rest
@@ -28,12 +46,38 @@ function run(args) {
   const [cmd,file,arg]=args
   if (!cmd || cmd==='--help') return usage+'\n'
   if (cmd==='study' && args.length===1) return study
-  check(file && args.length<=3,usage)
-  if (!['trace','density','fit','fft','bins-csv','rom'].includes(cmd)) check(args.length===2,usage)
+  if (cmd==='pico' && args.length===1) return carryReport(pico)
+  if (['bias','bias-csv'].includes(cmd) && args.length===1) {
+    const capture=biasCapture()
+    const {log,...settings}=capture
+    if(cmd==='bias-csv') return csv(['code','inputLsb'],[log.codes,log.inputs])
+    return {...settings,replays:[0,1/64,1/32,1/16,1/8,1/4].map(e=>biasReplay(capture,e))}
+  }
+  check(file && (cmd==='merge-csv'?args.length===4:args.length<=3),usage)
+  if (cmd==='plan-csv') check(arg,usage)
+  if (!['trace','density','fit','fft','bins-csv','rom','probe','bounds-csv','envelope-csv','plan-csv','merge-csv','sweep','carry'].includes(cmd)) check(args.length===2,usage)
   const p=JSON.parse(read(file))
   const d=inspect(p), {adc}=d
   const parse=header=>readCsv(read(arg),header,adc.size)
   switch (cmd) {
+    case 'carry': return carryReport(carryGroups(arg?histogram(p,adc,parse('code,count').values).dnl:d.static.dnl))
+    case 'sweep': return sweepTest(p,adc,arg)
+    case 'probe-csv': return verificationCsv(measure(p))
+    case 'refine': return refineReport(p)
+    case 'refine-csv': return refinedCsv(p)
+    case 'merge-csv': {
+      const combined=combineReadings(p,parse('code,inputLsb'),readCsv(read(args[3]),'code,inputLsb',adc.size))
+      return csv(['code','inputLsb'],[combined.codes,combined.values])
+    }
+    case 'envelope-csv':
+    case 'plan-csv':
+    case 'bounds-csv':
+    case 'probe': {
+      const r=arg?replay(p,parse('code,inputLsb')):measure(p)
+      if (cmd==='envelope-csv') return envelopeCsv(r)
+      if (cmd==='plan-csv') return requestsCsv(p,r)
+      return cmd==='probe'?{project:p,result:compactProbe(r)}:limitsCsv(r)
+    }
     case 'summary': return {adc,...stats(d.static)}
     case 'trace': {
       check(arg && arg.trim(),'Specify input in ideal LSB')

@@ -2,7 +2,7 @@ import { check, convert, rng, transfer } from './sar.mjs'
 import { schema, bound, fabricate } from './silicon.mjs'
 import { windowNames } from './spectrum.mjs'
 
-export const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise']
+export const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise','recover','ambiguous']
 
 export function preset(id='gradient') {
   check(presets.includes(id),'Unknown preset')
@@ -15,11 +15,22 @@ export function preset(id='gradient') {
   if (id==='sparse') test.samples=4096
   if (id==='leak') fft.cycles=173.33
   if (id==='noise') Object.assign(fft,{noise:.5,jitterPs:5000,cycles:1327})
-  return {format:'bitforge.v1',vref:2.048,die,fft,test}
+  if (id==='recover' || id==='ambiguous') {
+    const j=id==='recover'?17:7
+    Object.assign(die,{sigma:2.4,layout:'mirror',bow:.6,offset:.08,memory:.00025,seed:2616001+j})
+    test.seed=16000001+j*256
+  }
+  const probe={fraction:4,epsilon:1/64,budget:4,limit:.75}
+  return {format:'bitforge.v1',vref:2.048,die,fft,test,probe}
 }
 
 export function inspect(p) {
-  schema(p,['format','vref','die','fft','test'],'project')
+  schema(p,['format','vref','die','fft','test','probe'],'project')
+  schema(p.probe,['fraction','epsilon','budget','limit'],'probe')
+  bound(p.probe.fraction,0,8,'Reference fraction bits',true)
+  bound(p.probe.epsilon,0,1,'Reference error')
+  bound(p.probe.budget,1,12,'Scan budget',true)
+  bound(p.probe.limit,0,100,'Linearity limit')
   check(p.format==='bitforge.v1','Expected bitforge.v1')
   bound(p.vref,.01,100,'Reference (V)')
   const die=fabricate(p.die)
@@ -95,7 +106,8 @@ export function readCsv(text,header,size) {
   check(typeof text==='string' && text.length<=8*1024*1024,'CSV exceeds 8 MiB')
   const [first,...rows]=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
   check(first===header && ['code','code,count','code,inputLsb'].includes(header),'Expected '+header)
-  check(rows.length>0 && rows.length<=65536,'Expected 1–65536 rows')
+  const maxRows=header==='code,inputLsb'?400000:65536
+  check(rows.length>0 && rows.length<=maxRows,'Expected 1–'+maxRows+' rows')
   const codes=[],values=[]
   for (const [i,row] of rows.entries()) {
     const fields=row.split(',')
