@@ -7,6 +7,7 @@ import { study } from './src/study.mjs'
 import { encodeRom } from './src/rom.mjs'
 import { carryGroups, carryReport } from './src/carry.mjs'
 import { pico } from './src/pico.mjs'
+import { circuit, rcDefaults } from './src/rc.mjs'
 import { biasCapture, biasReplay } from './src/bias.mjs'
 import { combineReadings, requestsCsv, envelopeCsv } from './src/bench.mjs'
 import { measure, replay, compactProbe, limitsCsv, verificationCsv, sweepTest, refineReport, refinedCsv } from './src/experiments.mjs'
@@ -14,6 +15,7 @@ import { measure, replay, compactProbe, limitsCsv, verificationCsv, sweepTest, r
 const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   summary       capacitor weights and static error
   trace LSB     trial voltages and bit decisions
+  rc [JSON]     coupled switched-capacitor step response and edge shifts
   tune          write a new two-bank tuned project to stdout
   grid          enumerate two-bank trim settings
   static-csv    exact code widths and errors
@@ -55,11 +57,18 @@ function run(args) {
   }
   check(file && (cmd==='merge-csv'?args.length===4:args.length<=3),usage)
   if (cmd==='plan-csv') check(arg,usage)
-  if (!['trace','density','fit','fft','bins-csv','rom','probe','bounds-csv','envelope-csv','plan-csv','merge-csv','sweep','carry'].includes(cmd)) check(args.length===2,usage)
+  if (!['trace','rc','density','fit','fft','bins-csv','rom','probe','bounds-csv','envelope-csv','plan-csv','merge-csv','sweep','carry'].includes(cmd)) check(args.length===2,usage)
   const p=JSON.parse(read(file))
   const d=inspect(p), {adc}=d
   const parse=header=>readCsv(read(arg),header,adc.size)
   switch (cmd) {
+    case 'rc': {
+      const options=arg?JSON.parse(read(arg)):{input:adc.size*.49834,settings:rcDefaults}
+      check(options && Object.keys(options).length===2 && options.settings && Number.isFinite(options.input),'Expected input and settings')
+      const net=circuit(p,options.settings)
+      const {edges,error,...summary}=net.linearity()
+      return {project:p,network:net,trace:net.trace(options.input),summary,edges:Array.from(edges),error:Array.from(error)}
+    }
     case 'carry': return carryReport(carryGroups(arg?histogram(p,adc,parse('code,count').values).dnl:d.static.dnl))
     case 'sweep': return sweepTest(p,adc,arg)
     case 'probe-csv': return verificationCsv(measure(p))

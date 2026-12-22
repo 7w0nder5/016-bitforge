@@ -1,0 +1,26 @@
+{
+  "startUtc": "2026-12-22T00:24:46.435Z",
+  "utc": "2026-12-22T00:27:21.716Z",
+  "seconds": 155.2713253,
+  "node": "v24.22.0",
+  "args": [
+    "validation/layout-study.mjs",
+    "validation/layout/plans.json",
+    "out/layout-batch",
+    "65536"
+  ],
+  "inputs": {
+    "validation/record.mjs": "a09a2f9d4549cdc5872deacafe949f3debad24593ef12ab94dced5fac72913a7",
+    "validation/layout-study.mjs": "7fac09a752cf5f919ffb7583d0df056f56d72e087dab0087b5b3138227923838",
+    "src/sar.mjs": "a0bbb2b068b262a22a6fa30dcdf4f1adadbb70d97110a65bbc336ea01b046955",
+    "src/silicon.mjs": "7f439caf452a20bd250fdf92bc9fd7e68f303018369c136c749d336306bb37d6",
+    "src/placement.mjs": "fd50da45ff7b65d153c577503b4d7dd6e3675704e91def8f14616a3cfb7b650f",
+    "validation/layout/plans.json": "6f4fde57a1a7d861ffb758df8ce536cb77aaf8acecc8b66bbb6ff4390aa6f03a"
+  },
+  "outputs": {
+    "progress.jsonl": "725ac3bf54bfe95806fa9f5942df572c40c1bd7d30b3999c73a191e83bb3f138",
+    "report.json": "9495c8d7e684c8351be3b46ea4218246e46a06a1b0acc3be6dd1d01de2de93f4"
+  },
+  "status": 0,
+  "changed": []
+}

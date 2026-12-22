@@ -1,0 +1,25 @@
+{
+  "startUtc": "2026-12-22T00:12:25.491Z",
+  "utc": "2026-12-22T00:26:25.677Z",
+  "seconds": 840.1898181,
+  "node": "v24.22.0",
+  "args": [
+    "validation/stress.mjs",
+    "out/stress",
+    "24576"
+  ],
+  "inputs": {
+    "validation/record.mjs": "a09a2f9d4549cdc5872deacafe949f3debad24593ef12ab94dced5fac72913a7",
+    "validation/stress.mjs": "488a6f125013ad51fd8c01a1c67794dd86feb53f8dc4d71573d8c5682e6100ea",
+    "src/sar.mjs": "a0bbb2b068b262a22a6fa30dcdf4f1adadbb70d97110a65bbc336ea01b046955",
+    "src/silicon.mjs": "7f439caf452a20bd250fdf92bc9fd7e68f303018369c136c749d336306bb37d6",
+    "src/probe.mjs": "2af96208b052849255aaea9025edd56336b64ed4cb593b56c1b129ca503beb5f",
+    "src/refine.mjs": "2b5d5df8a777b8a98c2b7d1fbcc7844fe77afdf10e224f4fce036848dd7d8534"
+  },
+  "outputs": {
+    "progress.jsonl": "248dab4751db2bd3f3fbc8651325db3c9cb9a35f2e1715333e5b3188b56e9a7d",
+    "report.json": "e4b826630b1ae14b32f5bfa4cb81b15807f4724b7b5bafcbd7f4768b26ac9302"
+  },
+  "status": 0,
+  "changed": []
+}

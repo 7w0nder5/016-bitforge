@@ -1,0 +1,335 @@
+{
+  "die": {
+    "bits": 10,
+    "sigma": 2.4,
+    "slope": 0.8,
+    "bow": 0.6,
+    "offset": 0.08,
+    "memory": 0.00025,
+    "trim": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "settings": {
+    "fraction": 4,
+    "epsilon": 0.015625,
+    "budget": 4,
+    "limit": 0.75
+  },
+  "first": 2616001,
+  "source": 16000001,
+  "total": 24576,
+  "completed": 24576,
+  "calls": 3521330442,
+  "screenAndSelect": 4272178302,
+  "seconds": 840.0385137000001,
+  "utc": "2026-12-22T00:26:25.630Z",
+  "rows": [
+    {
+      "layout": "mirror",
+      "name": "constant",
+      "bound": 0.015625,
+      "truthPass": 21451,
+      "initial": {
+        "pass": 19587,
+        "fail": 1911,
+        "unresolved": 3078,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 21026,
+        "fail": 2477,
+        "unresolved": 1073,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 46147
+    },
+    {
+      "layout": "mirror",
+      "name": "alternating",
+      "bound": 0.015625,
+      "truthPass": 21451,
+      "initial": {
+        "pass": 19402,
+        "fail": 2155,
+        "unresolved": 3019,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 20625,
+        "fail": 2752,
+        "unresolved": 1199,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 47324
+    },
+    {
+      "layout": "mirror",
+      "name": "drift",
+      "bound": 0.015625,
+      "truthPass": 21451,
+      "initial": {
+        "pass": 19583,
+        "fail": 1943,
+        "unresolved": 3050,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 20950,
+        "fail": 2534,
+        "unresolved": 1092,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 46622
+    },
+    {
+      "layout": "mirror",
+      "name": "understated",
+      "bound": 0.015625,
+      "truthPass": 21451,
+      "initial": {
+        "pass": 19692,
+        "fail": 1857,
+        "unresolved": 3027,
+        "falsePass": 2,
+        "falseFail": 0,
+        "outside": 1860,
+        "firstFalsePass": {
+          "seed": 2623883,
+          "trim": [
+            -2,
+            0
+          ],
+          "actual": 0.7567441681808305,
+          "lower": 0.609375,
+          "upper": 0.71875
+        },
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 21076,
+        "fail": 2413,
+        "unresolved": 1087,
+        "falsePass": 63,
+        "falseFail": 0,
+        "outside": 2060,
+        "firstFalsePass": {
+          "seed": 2616105,
+          "trim": [
+            -2,
+            -0.5
+          ],
+          "actual": 0.7837423876501362,
+          "lower": 0.703125,
+          "upper": 0.75
+        },
+        "firstFalseFail": null
+      },
+      "extra": 43609
+    },
+    {
+      "layout": "mirror",
+      "name": "restored",
+      "bound": 0.125,
+      "truthPass": 21451,
+      "initial": {
+        "pass": 13343,
+        "fail": 372,
+        "unresolved": 10861,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 14900,
+        "fail": 662,
+        "unresolved": 9014,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 617014
+    },
+    {
+      "layout": "woven",
+      "name": "constant",
+      "bound": 0.015625,
+      "truthPass": 22643,
+      "initial": {
+        "pass": 20891,
+        "fail": 1088,
+        "unresolved": 2597,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 22233,
+        "fail": 1457,
+        "unresolved": 886,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 47878
+    },
+    {
+      "layout": "woven",
+      "name": "alternating",
+      "bound": 0.015625,
+      "truthPass": 22643,
+      "initial": {
+        "pass": 20636,
+        "fail": 1237,
+        "unresolved": 2703,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 22073,
+        "fail": 1565,
+        "unresolved": 938,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 46381
+    },
+    {
+      "layout": "woven",
+      "name": "drift",
+      "bound": 0.015625,
+      "truthPass": 22643,
+      "initial": {
+        "pass": 20829,
+        "fail": 1118,
+        "unresolved": 2629,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 22132,
+        "fail": 1510,
+        "unresolved": 934,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 48669
+    },
+    {
+      "layout": "woven",
+      "name": "understated",
+      "bound": 0.015625,
+      "truthPass": 22643,
+      "initial": {
+        "pass": 20941,
+        "fail": 1063,
+        "unresolved": 2572,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 1776,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 22259,
+        "fail": 1411,
+        "unresolved": 906,
+        "falsePass": 39,
+        "falseFail": 0,
+        "outside": 1913,
+        "firstFalsePass": {
+          "seed": 2616408,
+          "trim": [
+            0,
+            0.5
+          ],
+          "actual": 0.7585779562202788,
+          "lower": 0.703125,
+          "upper": 0.75
+        },
+        "firstFalseFail": null
+      },
+      "extra": 47139
+    },
+    {
+      "layout": "woven",
+      "name": "restored",
+      "bound": 0.125,
+      "truthPass": 22643,
+      "initial": {
+        "pass": 14286,
+        "fail": 107,
+        "unresolved": 10183,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "focused": {
+        "pass": 16181,
+        "fail": 213,
+        "unresolved": 8182,
+        "falsePass": 0,
+        "falseFail": 0,
+        "outside": 0,
+        "firstFalsePass": null,
+        "firstFalseFail": null
+      },
+      "extra": 564939
+    }
+  ]
+}

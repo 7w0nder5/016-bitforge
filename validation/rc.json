@@ -1,0 +1,119 @@
+{
+  "scipy": "1.18.1",
+  "cases": [
+    {
+      "project": "gradient",
+      "options": {
+        "input": 510.3,
+        "settings": {
+          "unitFf": 8,
+          "rKohm": 1,
+          "scaling": 0.5,
+          "topFf": 0,
+          "bottomPct": 5,
+          "stepPs": 500
+        }
+      },
+      "code": 512,
+      "intervals": 1024,
+      "worstWidthLsb": 2.0173729353700764e-10,
+      "worstThresholdLsb": 1.624584911041893e-10,
+      "worstEnergyFj": 1.1641532182693481e-10
+    },
+    {
+      "project": "ideal",
+      "options": {
+        "input": 310.2,
+        "settings": {
+          "unitFf": 8,
+          "rKohm": 1,
+          "scaling": 1,
+          "topFf": 0,
+          "bottomPct": 5,
+          "stepPs": 3
+        }
+      },
+      "code": 310,
+      "intervals": 1024,
+      "worstWidthLsb": 1.3073986337985843e-12,
+      "worstThresholdLsb": 1.3073986337985843e-12,
+      "worstEnergyFj": 2.546585164964199e-11
+    },
+    {
+      "project": "ideal",
+      "options": {
+        "input": 710.65,
+        "settings": {
+          "unitFf": 8,
+          "rKohm": 1,
+          "scaling": 0,
+          "topFf": 0,
+          "bottomPct": 0,
+          "stepPs": 100
+        }
+      },
+      "code": 896,
+      "intervals": 1024,
+      "worstWidthLsb": 1.000444171950221e-11,
+      "worstThresholdLsb": 1.2960299500264227e-11,
+      "worstEnergyFj": 5.502442945726216e-11
+    },
+    {
+      "project": "curve",
+      "options": {
+        "input": 520.73,
+        "settings": {
+          "unitFf": 8,
+          "rKohm": 2,
+          "scaling": 0.5,
+          "topFf": 15,
+          "bottomPct": 5,
+          "stepPs": 800
+        }
+      },
+      "code": 520,
+      "intervals": 1024,
+      "worstWidthLsb": 2.1805135475005955e-10,
+      "worstThresholdLsb": 1.1925749276997522e-10,
+      "worstEnergyFj": 8.185452315956354e-10
+    },
+    {
+      "project": "woven",
+      "options": {
+        "input": 110.1,
+        "settings": {
+          "unitFf": 4,
+          "rKohm": 1,
+          "scaling": 0.25,
+          "topFf": 2,
+          "bottomPct": 5,
+          "stepPs": 90
+        }
+      },
+      "code": 63,
+      "intervals": 1024,
+      "worstWidthLsb": 3.069544618483633e-12,
+      "worstThresholdLsb": 1.0231815394945443e-12,
+      "worstEnergyFj": 3.092281986027956e-11
+    },
+    {
+      "project": "recover",
+      "options": {
+        "input": 703.4,
+        "settings": {
+          "unitFf": 8,
+          "rKohm": 1,
+          "scaling": 0.5,
+          "topFf": 4.3,
+          "bottomPct": 15,
+          "stepPs": 800
+        }
+      },
+      "code": 702,
+      "intervals": 1024,
+      "worstWidthLsb": 4.3996806198265404e-11,
+      "worstThresholdLsb": 2.2851054382044822e-11,
+      "worstEnergyFj": 6.148184183984995e-10
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "groups": [
+    {
+      "name": "matched",
+      "first": 2616001,
+      "source": 16000001,
+      "sigma": 2.4,
+      "slope": 0.8,
+      "bow": 0.6,
+      "offset": 0.08,
+      "memory": 0.00025
+    },
+    {
+      "name": "shift",
+      "first": 3616001,
+      "source": 26000001,
+      "sigma": 3,
+      "slope": -1,
+      "bow": -0.45,
+      "offset": -0.12,
+      "memory": 0.0006
+    }
+  ],
+  "settings": {
+    "fraction": 4,
+    "epsilon": 0.015625,
+    "budget": 4,
+    "limit": 0.75
+  },
+  "total": 24576,
+  "cells": [
+    {
+      "group": "matched",
+      "layout": "mirror",
+      "initial": {
+        "pass": 19499,
+        "fail": 2013,
+        "unresolved": 3064
+      },
+      "focused": {
+        "pass": 20843,
+        "fail": 2626,
+        "unresolved": 1107
+      },
+      "full": {
+        "pass": 20868,
+        "fail": 2636,
+        "unresolved": 1072
+      },
+      "truthPass": 21451,
+      "wrong": 0,
+      "perRound": [
+        21512,
+        1318,
+        433,
+        1313,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "focusedOnly": 134,
+      "fullOnly": 169,
+      "fineReads": 46020,
+      "fullReads": 53286024,
+      "coarseReads": 2044807884,
+      "worstReads": 101,
+      "firstRecovery": 2616018,
+      "firstAmbiguous": 2616008
+    },
+    {
+      "group": "matched",
+      "layout": "woven",
+      "initial": {
+        "pass": 20752,
+        "fail": 1164,
+        "unresolved": 2660
+      },
+      "focused": {
+        "pass": 22061,
+        "fail": 1575,
+        "unresolved": 940
+      },
+      "full": {
+        "pass": 22084,
+        "fail": 1591,
+        "unresolved": 901
+      },
+      "truthPass": 22643,
+      "wrong": 0,
+      "perRound": [
+        21916,
+        1181,
+        373,
+        1106,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "focusedOnly": 105,
+      "fullOnly": 144,
+      "fineReads": 47134,
+      "fullReads": 46260060,
+      "coarseReads": 2227370418,
+      "worstReads": 143,
+      "firstRecovery": 2616004,
+      "firstAmbiguous": 2616038
+    },
+    {
+      "group": "shift",
+      "layout": "mirror",
+      "initial": {
+        "pass": 14179,
+        "fail": 5417,
+        "unresolved": 4980
+      },
+      "focused": {
+        "pass": 16213,
+        "fail": 6469,
+        "unresolved": 1894
+      },
+      "full": {
+        "pass": 16258,
+        "fail": 6497,
+        "unresolved": 1821
+      },
+      "truthPass": 17210,
+      "wrong": 0,
+      "perRound": [
+        19596,
+        1973,
+        760,
+        2247,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "focusedOnly": 239,
+      "fullOnly": 312,
+      "fineReads": 68601,
+      "fullReads": 86607180,
+      "coarseReads": 2106521382,
+      "worstReads": 126,
+      "firstRecovery": 3616003,
+      "firstAmbiguous": 3616006
+    },
+    {
+      "group": "shift",
+      "layout": "woven",
+      "initial": {
+        "pass": 15738,
+        "fail": 4140,
+        "unresolved": 4698
+      },
+      "focused": {
+        "pass": 17765,
+        "fail": 5133,
+        "unresolved": 1678
+      },
+      "full": {
+        "pass": 17824,
+        "fail": 5123,
+        "unresolved": 1629
+      },
+      "truthPass": 18753,
+      "wrong": 0,
+      "perRound": [
+        19878,
+        2049,
+        627,
+        2022,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "focusedOnly": 216,
+      "fullOnly": 265,
+      "fineReads": 76116,
+      "fullReads": 81702918,
+      "coarseReads": 2221942380,
+      "worstReads": 116,
+      "firstRecovery": 3616002,
+      "firstAmbiguous": 3616020
+    }
+  ],
+  "completed": 24576,
+  "seconds": 1179.0978257
+}
