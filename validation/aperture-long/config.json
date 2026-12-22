@@ -1,0 +1,14 @@
+{
+  "mode": "--seconds",
+  "limit": 1800,
+  "dutyCycle": 0.15,
+  "firstSeed": 16016001,
+  "startUtc": "2026-12-21T23:49:29.114Z",
+  "sources": {
+    "sar": "a0bbb2b068b262a22a6fa30dcdf4f1adadbb70d97110a65bbc336ea01b046955",
+    "spectrum": "06574c212edde0e8ca7649c7ffbf6ce3a0e2e46773b9c446c4c1a370285fd7b2",
+    "aperture": "a5238521d822e2e640aab8ee94f1a91a09728fab98ebe7ee3fdb1fa4a0e35e32",
+    "study": "9e265650ea410b0f228fc7a8c9dfa7beb364ec5d042d83b310f05bedfc9d048d",
+    "runner": "47499d075c2752a495e5d92062f845758aeb0b3452c4d488abe10a363f213e74"
+  }
+}

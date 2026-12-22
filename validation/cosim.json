@@ -1,0 +1,85 @@
+{
+  "compiler": "Icarus Verilog version 13.0 (stable) (v13_0)",
+  "runs": [
+    {
+      "source": 3,
+      "bits": 3,
+      "cycles": 2085,
+      "conversions": 520
+    },
+    {
+      "source": 4,
+      "bits": 4,
+      "cycles": 2645,
+      "conversions": 528
+    },
+    {
+      "source": 5,
+      "bits": 5,
+      "cycles": 3269,
+      "conversions": 544
+    },
+    {
+      "source": 6,
+      "bits": 6,
+      "cycles": 4037,
+      "conversions": 576
+    },
+    {
+      "source": 7,
+      "bits": 7,
+      "cycles": 5125,
+      "conversions": 640
+    },
+    {
+      "source": 8,
+      "bits": 8,
+      "cycles": 6917,
+      "conversions": 768
+    },
+    {
+      "source": 9,
+      "bits": 9,
+      "cycles": 10245,
+      "conversions": 1024
+    },
+    {
+      "source": 10,
+      "bits": 10,
+      "cycles": 16901,
+      "conversions": 1536
+    },
+    {
+      "source": 11,
+      "bits": 11,
+      "cycles": 30725,
+      "conversions": 2560
+    },
+    {
+      "source": 12,
+      "bits": 12,
+      "cycles": 59909,
+      "conversions": 4608
+    },
+    {
+      "source": 13,
+      "bits": 13,
+      "cycles": 121861,
+      "conversions": 8704
+    },
+    {
+      "source": 14,
+      "bits": 14,
+      "cycles": 253445,
+      "conversions": 16896
+    },
+    {
+      "source": "examples/gradient.json",
+      "bits": 10,
+      "cycles": 16901,
+      "conversions": 1536
+    }
+  ],
+  "cycles": 534065,
+  "conversions": 40440
+}

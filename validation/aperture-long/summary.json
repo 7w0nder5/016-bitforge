@@ -1,0 +1,58 @@
+{
+  "seconds": 1804.3909965999999,
+  "batches": 222,
+  "cpuSeconds": 274.719,
+  "peakRssMiB": 139,
+  "utc": "2026-12-22T00:19:33.512Z",
+  "endUtc": "2026-12-22T00:19:33.512Z",
+  "mode": "--seconds",
+  "limit": 1800,
+  "dutyCycle": 0.15,
+  "firstSeed": 16016001,
+  "sources": {
+    "sar": "a0bbb2b068b262a22a6fa30dcdf4f1adadbb70d97110a65bbc336ea01b046955",
+    "spectrum": "06574c212edde0e8ca7649c7ffbf6ce3a0e2e46773b9c446c4c1a370285fd7b2",
+    "aperture": "a5238521d822e2e640aab8ee94f1a91a09728fab98ebe7ee3fdb1fa4a0e35e32",
+    "study": "9e265650ea410b0f228fc7a8c9dfa7beb364ec5d042d83b310f05bedfc9d048d",
+    "runner": "47499d075c2752a495e5d92062f845758aeb0b3452c4d488abe10a363f213e74"
+  },
+  "thresholds": {
+    "frequencyRaw": {
+      "observed": 222,
+      "open": 0,
+      "min": 421698.54431079293,
+      "max": 450768.4972821477
+    },
+    "frequencyCalibrated": {
+      "observed": 222,
+      "open": 0,
+      "min": 60902.8078001049,
+      "max": 63524.31305273668
+    },
+    "jitterRaw": {
+      "observed": 222,
+      "open": 0,
+      "min": 6.079040940774207e-10,
+      "max": 6.361241583039419e-10
+    },
+    "jitterCalibrated": {
+      "observed": 222,
+      "open": 0,
+      "min": 6.182307059895971e-11,
+      "max": 6.591492231865433e-11
+    },
+    "comparatorRaw": {
+      "observed": 222,
+      "open": 0,
+      "min": 4.881466867439525,
+      "max": 5.075994307478765
+    },
+    "comparatorCalibrated": {
+      "observed": 222,
+      "open": 0,
+      "min": 0.35709928784605194,
+      "max": 0.3708806534720494
+    }
+  },
+  "status": "complete"
+}
