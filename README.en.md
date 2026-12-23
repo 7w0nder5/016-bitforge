@@ -1,4 +1,4 @@
-# BitForge · 016
+# BitForge · SAR ADC design and calibration · 016
 
 **Can an ADC with six missing codes still measure 9.93 effective bits?** In the default simulation, fitting a correction to 2,048 known input/code pairs raises SINAD from 51.66 to 61.57 dB on the same 4,096-sample sine capture. ENOB rises from 8.29 to 9.93 bits. Codes 255, 508–511 and 767 still have zero width.
 
@@ -7,6 +7,12 @@
 [![Charge array and successive approximation](docs/english.png)](https://7w0nder5.github.io/016-bitforge/)
 
 Select **EN** to switch language. Open `docs/index.html` directly or unzip the release and open `BitForge.html`. The browser and CLI share a dependency-free JavaScript core. Project examples are simulated. Carry analysis also includes grouped moments from a [published Pico DNL plot](https://pico-adc.markomo.me/INL-DNL/). Imported records stay on the local machine.
+
+## Trace a single conversion
+
+Run `node cli.mjs trace examples/gradient.json 510.3`. The input is below the ideal midpoint of 512 LSB but exceeds the actual first threshold of about 509.8 LSB. Walk through the bit decisions and compare the control sequence with the RTL.
+
+[Array](examples/gradient.json) · [SAR model](src/sar.mjs) · [Controller](rtl/sar_control.v) · [Cycle checks](docs/rtl.md)
 
 ## Try three comparisons
 
@@ -63,3 +69,8 @@ node validation/check.mjs run-016
 ```
 
 See [validation](docs/validation.md) for the NumPy cross-check, Yosys bounded checks, Edge browser tests and packaging. The model omits transistor-level noise, extracted routing, reference dynamics and process characterization. Simulated pass fractions apply to the stated assumptions only.
+
+
+---
+
+[Project index](https://github.com/7w0nder5)　·　[CI runs](https://github.com/7w0nder5/016-bitforge/actions)

@@ -1,4 +1,4 @@
-# BitForge · 016
+# BitForge · SAR ADC 电路与数字校准 · 016
 
 **一颗 10 位 ADC 缺了 6 个码，数字校准后还能测出 9.93 位的 ENOB 吗？**
 
@@ -9,6 +9,12 @@
 [![点击版图单元，跟踪 10 次试探和判决](docs/array.png)](https://7w0nder5.github.io/016-bitforge/#gradient)
 
 BitForge 是一个电荷再分配 SAR ADC 实验台。用同一组 3–14 位阵列参数，追踪空间误差、电容切换、逐位判决、线性度和频谱，再把校准结果导出为 ROM 或逐位定点校正器。默认参考电压 2.048 V。示例工程均为仿真，[进位诊断](docs/carry.md)另用公开 Pico 实测图表的分组统计做对照。
+
+## 跟踪一次最高位判决
+
+在仓库根目录运行 `node cli.mjs trace examples/gradient.json 510.3`。输入低于理想中点 512 LSB，实际最高位阈值约为 509.8 LSB，第一拍就保留了最高位。沿下方源码追踪切换、比较和控制时序。
+
+[梯度阵列](examples/gradient.json) · [逐次逼近](src/sar.mjs) · [控制器](rtl/sar_control.v) · [逐拍验证](docs/rtl.md)
 
 ## 从电路到验收
 
@@ -95,3 +101,8 @@ node cli.mjs --help
 - [数字逻辑](docs/rtl.md) 给出时序约定、定点格式、Yosys 有界验证和 ROM 读回流程。
 
 模型包含设定值的集总寄生，未做版图寄生提取，也没有晶体管噪声谱或实测工艺参数。模拟通过率取决于所设误差场，不能用作流片良率预测。
+
+
+---
+
+[全部项目](https://github.com/7w0nder5)　·　[持续集成](https://github.com/7w0nder5/016-bitforge/actions)
