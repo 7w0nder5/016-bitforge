@@ -8,6 +8,10 @@
 
 [![点击版图单元，跟踪 10 次试探和判决](docs/array.png)](https://7w0nder5.github.io/016-bitforge/#gradient)
 
+**[复算仿真](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
+
+同一段正弦采样里，哪些码只是没出现，哪些码的输入区间宽度确实为零？把采样计数、静态转移曲线和校准前后的 ENOB 放在一起核对。
+
 BitForge 是一个电荷再分配 SAR ADC 实验台。用同一组 3–14 位阵列参数，追踪空间误差、电容切换、逐位判决、线性度和频谱，再把校准结果导出为 ROM 或逐位定点校正器。默认参考电压 2.048 V。示例工程均为仿真，[进位诊断](docs/carry.md)另用公开 Pico 实测图表的分组统计做对照。
 
 在[网页版](https://7w0nder5.github.io/016-bitforge/)，按 `/` 或点放大镜，用中文、英文或编号查找。用方向键选择，按 `Enter` 打开。切换视图会保留当前数据，内置示例会另开标签页。

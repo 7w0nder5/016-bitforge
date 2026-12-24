@@ -6,6 +6,10 @@
 
 [![Charge array and successive approximation](docs/english.png)](https://7w0nder5.github.io/016-bitforge/?lang=en)
 
+**[Reproduce the simulation](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
+
+Compare unseen sine-wave codes with zero-width intervals in the static transfer curve. The check also reports ENOB before and after calibration.
+
 Select **EN** to switch language. Open `docs/index.html` directly or unzip the release and open `BitForge.html`. The browser and CLI share a dependency-free JavaScript core. Project examples are simulated. Carry analysis also includes grouped moments from a [published Pico DNL plot](https://pico-adc.markomo.me/INL-DNL/). Imported records stay on the local machine.
 
 In the [web app](https://7w0nder5.github.io/016-bitforge/?lang=en), press `/` or select the search icon. Search in English or Chinese, then use the arrow keys and `Enter`. Switching views keeps your data. Built-in examples open in a separate tab.
