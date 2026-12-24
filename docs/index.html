@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-TaW1CqfduqK5i9JE31nUa5FUe7EHFQptG7Wxu9YCnEY='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-Q0liNOcPOZz79lvvmH7EMwDIgAnons+ED0bwMR4RXcQ='; base-uri 'none'; form-action 'none'">
 <title>BitForge · 016 | SAR ADC Lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23102d46%22/%3E%3Cpath%20d%3D%22M5%2024H11V18H17V12H23V6H27%22%20fill%3D%22none%22%20stroke%3D%22%2365ddca%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
 .timing{overflow:auto;border-radius:9px;font:13px var(--mono);background:#101f36}
 .timing svg{width:100%;min-width:760px;display:block;cursor:crosshair}
@@ -119,6 +120,32 @@ code{font-family:var(--mono)}
 @media(min-width:761px){#fold{display:none}}
 @media(max-width:380px){.heat button,.heat span{font-size:9px}.panel{padding:10px}.chart text{font-size:13px}}
 .interval{height:12px;background:#edf1f6;border-radius:4px;position:relative;margin-top:5px}.interval>*{position:absolute;height:100%;border-radius:4px}.interval i{width:3px;top:-3px;height:18px;background:#e6661a}
+
+:root{--lf-ink:#132e3e;--lf-muted:#506776;--lf-bg:white;--lf-border:#cbd7dc;--lf-accent:#154fa8;--lf-hover:#e9f1ff}
+/* Search stays inside the active lab. Keep its native dialog scrollable at
+   phone sizes and high zoom without moving the instrument under it. */
+#lab-find{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;flex:0 0 34px;padding:0;border:1px solid var(--lf-border);background:var(--lf-bg);color:var(--lf-ink);border-radius:8px;cursor:pointer}
+#lab-find svg{width:18px;height:18px;display:block}
+#lab-find:hover{color:var(--lf-accent);background:var(--lf-hover)}
+#lab-find:disabled{opacity:.45;cursor:default}
+#lab-finder{color:var(--lf-ink);background:var(--lf-bg);width:min(540px,94vw);max-width:96vw;max-height:88vh;max-height:88dvh;border:1px solid var(--lf-border);padding:16px;margin:auto;border-radius:15px;box-shadow:0 20px 80px #03162035;text-align:left;font:14px/1.45 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+#lab-finder[open]{display:flex;flex-direction:column;gap:9px}
+#lab-finder::backdrop{background:#05172780}
+#lab-finder .lf-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+#lab-finder .lf-top button{border:none;background:transparent;font:22px/1 sans-serif;color:var(--lf-muted);width:32px;height:32px;padding:0;cursor:pointer}
+#lab-finder input{display:block;width:100%;border:1px solid var(--lf-border);border-radius:9px;background:var(--lf-bg);color:var(--lf-ink);font:inherit;font-size:16px;padding:10px 12px;min-height:42px}
+#lab-finder :focus-visible,#lab-find:focus-visible{outline:2px solid var(--lf-accent);outline-offset:1px}
+#lab-finder .lf-body{overflow-y:auto;overscroll-behavior:contain;max-height:52vh;padding:2px}
+#lab-finder .lf-group{color:var(--lf-accent);padding:8px 10px;font-size:12px;font-weight:650}
+#lab-finder .lf-row{display:grid;grid-template-columns:24px 1fr auto;align-items:center;width:100%;gap:8px;min-height:42px;padding:9px 10px;background:transparent;color:var(--lf-ink);border:0;border-radius:8px;cursor:pointer;font:inherit;text-align:left;white-space:normal;text-decoration:none}
+#lab-finder .lf-current,#lab-finder .lf-row:hover,#lab-finder .lf-row:focus{background:var(--lf-hover)}
+#lab-finder .lf-row b{font-weight:550;overflow-wrap:anywhere}
+#lab-finder .lf-row span,#lab-finder .lf-row small{font:12px/1.3 Consolas,monospace;color:var(--lf-muted)}
+#lab-finder .lf-count,#lab-finder .lf-foot{font-size:12px;color:var(--lf-muted)}
+#lab-finder .lf-foot{padding-top:9px;border-top:1px solid var(--lf-border)}
+@media(max-width:480px){#lab-finder{padding:11px}#lab-finder .lf-row{gap:4px;padding-inline:6px}}
+#lab-finder .lf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media print{#lab-find,#lab-finder{display:none!important}}
 </style>
 </head>
 <body>
@@ -138,6 +165,146 @@ code{font-family:var(--mono)}
 <input type="file" id="file" hidden>
 <script>'use strict'
 const module0=(()=>{
+// View selection keeps the working data in memory. Opening a built-in
+// example in its own tab never serializes local parameters or input files.
+function labEnglish() {
+  return new URLSearchParams(location.search).get('lang')==='en'
+}
+function rememberLanguage(english) {
+  if (location.protocol==='file:') return
+  const url=new URL(location.href)
+  if (english) url.searchParams.set('lang','en')
+  else url.searchParams.delete('lang')
+  if (url.href!==location.href) history.replaceState(history.state,'',url.href)
+}
+
+function findButton(english) {
+  const text=english?'Find a view or example':'查找视图或示例'
+  return '<button type="button" id="lab-find" aria-haspopup="dialog" aria-keyshortcuts="/" title="'+text+' (/)" aria-label="'+text+'">'+
+    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>'
+}
+
+function bindFinder(config) {
+  function open() {
+    const trigger=document.getElementById('lab-find')
+    if (!trigger||trigger.disabled||document.querySelector('dialog[open]')) return
+    const {english,views,examples,go}=config()
+    const label=(zh,en)=>english?en:zh
+    const panel=document.createElement('dialog')
+    panel.id='lab-finder'
+    panel.setAttribute('aria-labelledby','lab-find-title')
+    const title=label('查找视图或示例','Find a view or example')
+    panel.innerHTML='<div class="lf-top"><strong id="lab-find-title">'+title+'</strong><button type="button" aria-label="'+label('关闭','Close')+'">×</button></div>'+
+      '<input type="search" autocomplete="off" spellcheck="false" aria-label="'+title+'" placeholder="'+label('用中文、英文或编号查找','Search by name or number')+'">'+
+      '<div class="lf-count" aria-hidden="true"></div><div class="lf-sr" role="status" aria-atomic="true"></div><div class="lf-body"></div>'+
+      '<div class="lf-foot">'+label('↑ ↓ 选择　Enter 打开　Esc 关闭','↑ ↓ Select　Enter Open　Esc Close')+'</div>'
+    document.body.append(panel)
+    const input=panel.querySelector('input')
+    const body=panel.querySelector('.lf-body')
+    const counter=panel.querySelector('.lf-count')
+    const announcement=panel.querySelector('.lf-sr')
+    let buttons=[],selected=-1
+    function choose(j) {
+      if (!buttons.length) return
+      if (selected>=0) buttons[selected].classList.remove('lf-current')
+      selected=(j+buttons.length)%buttons.length
+      const item=buttons[selected]
+      item.classList.add('lf-current')
+      announcement.textContent=(selected+1)+' / '+buttons.length+' · '+
+        item.querySelector('b').textContent+(item.tagName==='A'?label(' · 在新标签页打开',' · Open in a new tab'):'')
+      item.scrollIntoView({block:'nearest'})
+    }
+    function filter() {
+      body.replaceChildren()
+      buttons=[]
+      selected=-1
+      const terms=input.value.trim().toLowerCase().split(/\s+/)
+      for (const [rows,example,heading] of [[views,false,label('当前工程','This project')],
+        [examples,true,label('内置示例 · 在新标签页打开','Examples · open in a new tab')]]) {
+        let first=true
+        rows.forEach(([key,zh,en],i)=>{
+          const number=String(i+1).padStart(2,'0')
+          const match=[number,zh,en,key].join(' ').toLowerCase()
+          if (!terms.every(term=>match.includes(term))) return
+          if (first) {
+            const h=document.createElement('div')
+            h.className='lf-group'
+            h.textContent=heading
+            body.append(h)
+            first=false
+          }
+          const btn=document.createElement(example?'a':'button')
+          if (example) {
+            const url=new URL(location.href)
+            url.search=english?'?lang=en':''
+            url.hash=key
+            btn.href=url.href
+            btn.rel='noopener noreferrer'
+            btn.target='_blank'
+            btn.addEventListener('click',()=>panel.close())
+          } else {
+            btn.type='button'
+            btn.addEventListener('click',()=>{panel.close();go(key)})
+          }
+          const mark=document.createElement('span')
+          mark.textContent=number
+          const text=document.createElement('b')
+          text.textContent=label(zh,en)
+          const hint=document.createElement('small')
+          hint.textContent=example?'↗':key
+          btn.append(mark,text,hint)
+          btn.className='lf-row'
+          body.append(btn)
+          buttons.push(btn)
+        })
+      }
+      counter.textContent=buttons.length?(buttons.length+label(' 项结果',buttons.length===1?' result':' results')):label('没有匹配项，请换个关键词。','No matches. Try another term.')
+      if (!buttons.length) announcement.textContent=counter.textContent
+      body.scrollTop=0
+      choose(0)
+    }
+    panel.querySelector('button').onclick=()=>panel.close()
+    panel.addEventListener('click',e=>{
+      if (e.target!==panel) return
+      const box=panel.getBoundingClientRect()
+      if (e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom) panel.close()
+    })
+    panel.addEventListener('close',()=>{
+      panel.remove()
+      if (document.activeElement===document.body) document.getElementById('lab-find')?.focus({preventScroll:true})
+    },{once:true})
+    panel.addEventListener('keydown',e=>{
+      e.stopPropagation()
+      if (e.isComposing||e.altKey||e.metaKey||e.ctrlKey) return
+      if (e.key==='Escape') { e.preventDefault();panel.close();return }
+      if ((e.key==='ArrowUp'||e.key==='ArrowDown')&&(e.target===input||buttons.includes(e.target))) {
+        e.preventDefault()
+        const n=buttons.indexOf(document.activeElement)
+        choose((n>=0?n:selected)+(e.key==='ArrowDown'?1:-1))
+        if (n>=0) buttons[selected]?.focus()
+      } else if (e.key==='Enter'&&e.target===input) {
+        e.preventDefault()
+        buttons[selected]?.click()
+      }
+    })
+    input.addEventListener('input',filter)
+    panel.showModal()
+    input.focus()
+    filter()
+  }
+  document.addEventListener('click',e=>{if(e.target.closest('#lab-find')) open()})
+  document.addEventListener('keydown',e=>{
+    if (e.key!=='/'||e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
+        e.target.isContentEditable||e.target.closest('input,select,textarea,dialog')) return
+    e.preventDefault()
+    open()
+  })
+}
+
+return {labEnglish,rememberLanguage,findButton,bindFinder}
+})()
+
+const module1=(()=>{
 // Voltages expressed in ideal LSB. Capacitors ordered MSB first in unit C.
 function check(ok, message) {
   if (!ok) throw new RangeError(message)
@@ -240,8 +407,8 @@ function characterize(edges) {
 return {check,rng,ideal,compile,convert,transfer,characterize}
 })()
 
-const module1=(()=>{
-const { check, ideal, compile, rng, transfer }=module0
+const module2=(()=>{
+const { check, ideal, compile, rng, transfer }=module1
 
 function schema(obj, keys, label) {
   check(obj && typeof obj === 'object' && !Array.isArray(obj) &&
@@ -352,8 +519,8 @@ function tune(p, step=.5, radius=4) {
 return {schema,bound,mask,fabricate,stats,score,tune}
 })()
 
-const module2=(()=>{
-const { check, convert, rng }=module0
+const module3=(()=>{
+const { check, convert, rng }=module1
 
 const windows = Object.freeze({
   rectangular: {bins:0, value:() => 1},
@@ -544,10 +711,10 @@ function compareReconstructions(codes, options) {
 return {windowNames,fftReal,simulateCodes,analyzeCodes,compareReconstructions}
 })()
 
-const module3=(()=>{
-const { check, convert, rng, transfer }=module0
-const { schema, bound, fabricate }=module1
-const { windowNames }=module2
+const module4=(()=>{
+const { check, convert, rng, transfer }=module1
+const { schema, bound, fabricate }=module2
+const { windowNames }=module3
 
 const presets=['gradient','curve','woven','ideal','slow','sparse','leak','noise','recover','ambiguous']
 
@@ -684,8 +851,8 @@ function csv(keys,columns) {
 return {presets,preset,inspect,fitBits,train,readCsv,csv}
 })()
 
-const module4=(()=>{
-const { check, convert, rng, characterize, transfer }=module0
+const module5=(()=>{
+const { check, convert, rng, characterize, transfer }=module1
 
 function exactOptions(options, keys) {
   check(options && typeof options === 'object' && !Array.isArray(options), 'Expected an options object')
@@ -900,11 +1067,11 @@ function validateLut(adc, lut, options = {}) {
 return {simulateUniform,simulateSine,expectedHistogram,analyzeHistogram,buildLut,evaluateLut,validateLut}
 })()
 
-const module5=(()=>{
-const { check }=module0
-const { train, fitBits, csv }=module3
-const { simulateSine, simulateUniform, analyzeHistogram, validateLut, evaluateLut }=module4
-const { simulateCodes, compareReconstructions, analyzeCodes }=module2
+const module6=(()=>{
+const { check }=module1
+const { train, fitBits, csv }=module4
+const { simulateSine, simulateUniform, analyzeHistogram, validateLut, evaluateLut }=module5
+const { simulateCodes, compareReconstructions, analyzeCodes }=module3
 
 function histogram(p,adc,counts=null) {
   const {kind,samples,seed}=p.test
@@ -981,7 +1148,7 @@ function exportSpectrum(s) {
 return {histogram,calibration,crossValidate,spectrum,exportStatic,exportHistogram,exportSpectrum}
 })()
 
-const module6=(()=>{
+const module7=(()=>{
 const study = {
   "settings": {
     "bits": 10,
@@ -1174,7 +1341,7 @@ const study = {
 return {study}
 })()
 
-const module7=(()=>{
+const module8=(()=>{
 const colors=['#2055da','#d05a29','#058579','#794aca']
 const palette=['#55d4ef','#7089ff','#62e0b4','#f1b667','#c2a0ff','#fe826e','#fedc87','#92c5ff','#d391b3','#c0e7ae','#a6a0ff','#8cd4ca','#ff8cb7','#93a6bd','#fff']
 
@@ -1245,8 +1412,8 @@ function graph(series,options={}) {
 return {colors,palette,chip,graph}
 })()
 
-const module8=(()=>{
-const { check }=module0
+const module9=(()=>{
+const { check }=module1
 
 function encodeRom(lut) {
   const bits=Math.log2(lut.length)
@@ -1268,9 +1435,9 @@ function encodeRom(lut) {
 return {encodeRom}
 })()
 
-const module9=(()=>{
-const { check, compile, convert, rng, transfer }=module0
-const { bound, fabricate, score }=module1
+const module10=(()=>{
+const { check, compile, convert, rng, transfer }=module1
+const { bound, fabricate, score }=module2
 
 // Probe results constrain a monotone transfer, even if the reference at
 // each conversion differs from its programmed value by up to epsilon.
@@ -1420,9 +1587,9 @@ function probeTrim(die,{fraction=4,epsilon=.02,budget=4,limit=.75,seed=62017,rec
 return {assess,verdict,probeEdges,probeTrim}
 })()
 
-const module10=(()=>{
-const { check }=module0
-const { analyzeCodes, simulateCodes }=module2
+const module11=(()=>{
+const { check }=module1
+const { analyzeCodes, simulateCodes }=module3
 
 const variables=Object.freeze(['requestedFrequency','jitterRms','comparatorNoiseRms'])
 const metrics=Object.freeze(['enobBits','sinadDb','snrDb','thdDb','sfdrDb'])
@@ -1555,8 +1722,8 @@ function findEnobDrop(points, supplied={}) {
 return {apertureVariables,coherentTone,jitterLimitDb,runAperturePoint,runApertureSweep,findEnobDrop}
 })()
 
-const module11=(()=>{
-const { check }=module0
+const module12=(()=>{
+const { check }=module1
 
 function integer(value,low,high,name) {
   check(Number.isSafeInteger(value) && value>=low && value<=high,'Invalid '+name)
@@ -1691,10 +1858,10 @@ function compareFixed(coefficients, fixed) {
 return {createFixed,correctCode,correctCodes,compareFixed}
 })()
 
-const module12=(()=>{
-const { check, convert, rng, transfer }=module0
-const { bound, fabricate, score }=module1
-const { probeEdges, probeTrim, verdict }=module9
+const module13=(()=>{
+const { check, convert, rng, transfer }=module1
+const { bound, fabricate, score }=module2
+const { probeEdges, probeTrim, verdict }=module10
 
 function inspect(lo,hi,limit,mark) {
   let lower=0,upper=0,critical=0
@@ -1774,8 +1941,8 @@ function retest(die,settings,seed,record=false) {
 return {refine,retest}
 })()
 
-const module13=(()=>{
-const { check }=module0
+const module14=(()=>{
+const { check }=module1
 
 // Are all the edge intervals simultaneously compatible with one monotone
 // transfer whose absolute INL and DNL are at most t? Propagate the feasible
@@ -1833,14 +2000,14 @@ function bestEnvelope(bounds) {
 return {fitEnvelope,bestEnvelope}
 })()
 
-const module14=(()=>{
-const { train, csv }=module3
-const { assess, probeTrim, verdict }=module9
-const { runApertureSweep, findEnobDrop }=module10
-const { createFixed, compareFixed }=module11
-const { check }=module0
-const { retest }=module12
-const { bestEnvelope }=module13
+const module15=(()=>{
+const { train, csv }=module4
+const { assess, probeTrim, verdict }=module10
+const { runApertureSweep, findEnobDrop }=module11
+const { createFixed, compareFixed }=module12
+const { check }=module1
+const { retest }=module13
+const { bestEnvelope }=module14
 
 function measure(p) {
   return probeTrim(p.die,{...p.probe,seed:p.test.seed})
@@ -1911,8 +2078,8 @@ function sweepTest(p,adc,variable='jitterRms') {
 return {measure,refineReport,refinedCsv,replay,compactProbe,verificationCsv,limitsCsv,fixedTest,sweepTest}
 })()
 
-const module15=(()=>{
-const { check }=module0
+const module16=(()=>{
+const { check }=module1
 
 // k labels the interval before the carry to word k+1. Exclude the
 // endpoint codes and absent readings. Never impute an unseen bit class.
@@ -1963,7 +2130,7 @@ function carryReport(data) {
 return {carryGroups,carryReport}
 })()
 
-const module16=(()=>{
+const module17=(()=>{
 const pico = {
   "url": "https://pico-adc.markomo.me/INL-DNL/",
   "sha256": "f45dda576e827af1215f90dd442294fd225cb9d01d9823f658dca2adc64ac935",
@@ -2313,21 +2480,21 @@ const pico = {
 return {pico}
 })()
 
-const module17=(()=>{
+const module18=(()=>{
 const trace = [{"cycle":1,"reset":1,"start":0,"compare":0,"busy":0,"valid":0,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":2,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":3,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":4,"reset":1,"start":1,"compare":1,"busy":0,"valid":0,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":5,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":6,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":7,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":640,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":8,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":576,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":9,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":544,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":10,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":528,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":11,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":520,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":12,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":516,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":13,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":514,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":14,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":513,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":15,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":512,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":16,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":512,"fixedReady":1,"fixedWord":32657,"romReady":1,"romWord":32657},{"cycle":17,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":18,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":128,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":19,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":64,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":20,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":32,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":21,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":16,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":22,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":8,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":23,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":4,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":24,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":2,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":25,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":1,"code":512,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":26,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":0,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":27,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":0,"fixedReady":1,"fixedWord":31,"romReady":1,"romWord":31},{"cycle":28,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":768,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":29,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":896,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":30,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":960,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":31,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":992,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":32,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1008,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":33,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1016,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":34,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1020,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":35,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":1022,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":36,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":1023,"code":0,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":37,"reset":0,"start":0,"compare":1,"busy":0,"valid":1,"trial":1023,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":38,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":1023,"fixedReady":1,"fixedWord":65503,"romReady":1,"romWord":65503},{"cycle":39,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":40,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":41,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":448,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":42,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":416,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":43,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":432,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":44,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":440,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":45,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":436,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":46,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":434,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":47,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":435,"code":1023,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":48,"reset":0,"start":0,"compare":1,"busy":0,"valid":1,"trial":435,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":49,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":435,"fixedReady":1,"fixedWord":27988,"romReady":1,"romWord":27988},{"cycle":50,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":51,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":52,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":320,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":53,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":352,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":54,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":368,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":55,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":376,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":56,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":372,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":57,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":374,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":58,"reset":0,"start":1,"compare":1,"busy":1,"valid":0,"trial":375,"code":435,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":59,"reset":0,"start":0,"compare":0,"busy":0,"valid":1,"trial":374,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":60,"reset":0,"start":1,"compare":0,"busy":1,"valid":0,"trial":512,"code":374,"fixedReady":1,"fixedWord":24054,"romReady":1,"romWord":24054},{"cycle":61,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":256,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":62,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":384,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":63,"reset":0,"start":0,"compare":0,"busy":1,"valid":0,"trial":320,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":64,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":352,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0},{"cycle":65,"reset":0,"start":0,"compare":1,"busy":1,"valid":0,"trial":368,"code":374,"fixedReady":0,"fixedWord":0,"romReady":0,"romWord":0}]
 
 return {trace}
 })()
 
-const module18=(()=>{
+const module19=(()=>{
 const layoutData = {"runs":4096,"first":160000,"steps":700000,"plans":[{"groups":[3,0,0,0,0,1,4,0,0,0,0,0,1,1,1,0,2,0,3,0,5,1,1,0,6,0,4,0,2,0,0,1,1,2,1,0,3,0,1,0,2,4,0,1,0,1,0,0,1,0,1,0,3,0,2,0,0,0,0,7,8,0,4,0,0,1,0,1,0,2,2,1,1,0,0,1,0,2,1,2,2,1,1,0,0,0,0,0,1,1,2,0,0,1,0,1,2,3,2,0,1,0,2,1,3,2,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,1,2,1,0,0,6,0,0,2,1,0,0,0,0,0,2,1,2,2,4,1,2,1,0,0,1,0,0,1,4,0,0,1,0,3,1,1,0,0,0,0,3,0,0,0,3,3,0,0,0,4,3,1,0,1,0,0,1,1,1,0,0,1,1,3,2,0,1,2,1,0,1,0,5,1,0,0,0,0,1,0,0,0,1,0,3,0,0,2,0,2,0,3,5,2,0,5,0,3,1,2,1,0,1,1,1,4,0,0,1,0,1,0,0,0,0,1,2,0,2,0,0,2,1,0,2,0,1,3,0,2,0,0,0,0],"seed":161936,"penalty":0,"cuts":1344,"loss":0.00963119138032198},{"groups":[0,1,1,1,5,2,2,2,1,1,2,0,3,1,1,1,0,1,4,0,1,1,3,2,2,0,2,0,2,1,3,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,2,0,0,0,0,1,1,0,0,0,0,0,1,1,7,0,0,0,0,0,0,2,2,0,0,1,3,3,2,3,0,0,1,2,4,1,0,3,1,1,0,0,0,0,0,2,0,1,1,1,0,0,0,0,5,1,1,4,0,0,2,2,2,2,1,1,0,1,0,1,1,1,1,4,0,0,1,0,3,3,6,1,0,6,3,3,2,0,1,0,0,0,5,1,1,1,1,4,3,0,3,1,1,0,0,0,0,0,0,1,1,2,1,4,0,1,1,1,0,0,0,0,0,0,0,1,1,1,0,0,1,1,0,2,0,0,0,0,0,0,1,1,1,1,0,4,0,0,0,8,2,2,0,1,1,0,0,3,3,1,1,1,0,0,0,2,1,1,2,0,0,2,0,0,0,0,0,2,2,0,0,0,0,2,2,2,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,5],"seed":161146,"penalty":0.0001,"cuts":1016,"loss":0.11246105499416591},{"groups":[1,0,2,1,1,1,3,5,3,2,2,3,1,1,4,1,0,0,1,1,1,1,1,1,2,2,2,3,3,1,4,0,0,0,0,4,1,1,1,1,2,2,5,6,1,1,1,0,1,0,0,0,3,3,1,1,0,2,2,8,7,1,3,0,0,0,0,0,0,0,1,1,2,2,2,2,1,1,6,0,0,0,0,0,0,0,1,1,3,2,2,2,1,1,4,0,0,0,0,0,0,0,1,1,1,1,2,2,3,1,1,0,0,0,0,0,0,4,1,1,1,1,2,2,3,1,1,0,0,0,0,0,0,4,1,1,1,1,2,3,3,1,1,0,0,0,0,0,0,0,0,5,3,0,1,4,3,2,5,0,0,0,0,0,0,0,0,0,0,0,0,4,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,2,0,0,0,0,2,2,0,0,0,0,0,3,1,1,1,2,0,0,0,0,2,2,0,0,0,0,0,1,1,1,1],"seed":162459,"penalty":0.01,"cuts":604,"loss":6.12098587859422},{"groups":[0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,2,2,2,2,0,0,5,1,1,0,0,0,0,0,0,1,2,2,2,2,2,7,1,1,1,0,0,0,0,0,0,1,2,2,2,2,2,8,1,4,4,0,0,0,0,0,0,1,2,2,2,2,2,3,3,4,4,0,0,0,0,0,0,1,4,4,2,2,3,3,3,3,6,5,0,0,0,0,0,1,3,3,1,1,3,3,3,3,2,2,2,0,0,0,0,0,3,3,1,1,1,1,1,1,1,2,4,0,0,0,0,0,3,3,1,1,1,1,1,1,1,1,1,0,0,0,0,2,6,5,1,1,1,1,1,1,1,1,1,0,0,2,2,2,0,5,1,1,1,1,1,1,1,1,1,0,0,2,2,2],"seed":164074,"penalty":0.1,"cuts":412,"loss":42.11718525066972},{"groups":[0,0,0,0,0,3,3,3,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,7,4,1,1,1,1,1,1,1,1,0,0,0,0,0,0,4,4,0,0,0,0,0,0,0,0,6,5,5,8,2,2,4,4,0,0,0,0,0,0,0,0,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,4,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,4,4,3,3,3,3,3,3,0,0,0,0,0,0,0,6],"seed":163229,"penalty":1,"cuts":296,"loss":302.2213065493852},{"groups":[0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,6,6,1,1,1,1,1,1,1,1,7,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,2,2,2,2,2,2,2,5,5,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,8,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,3,3,3,3,3,2,2,2,0,0,0,0,0,0,0,0,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,0,4,4,4,3,3,3,0,0,0,0,0,0,0,0,0,0,4,4,4,4,3,3,0,0,0,0,0,0,0,0,0,4],"seed":161142,"penalty":10,"cuts":272,"loss":2817.059595169965}],"report":{"first":5160001,"total":65536,"limit":0.75,"cases":[{"setting":{"name":"random","sigma":1.2,"slope":0,"bow":0,"twist":0,"quartic":0},"rows":[{"key":"packed","cuts":165,"pass":61820,"missing":328,"onlyWoven":3502,"onlyThis":3357,"mean":0.4063606991825629,"p95":0.7691512899337454,"max":1.844041748324969},{"key":"mirror","cuts":298,"pass":61801,"missing":312,"onlyWoven":3531,"onlyThis":3367,"mean":0.40620685711983306,"p95":0.7691824930318489,"max":1.580659616433877},{"key":"woven","cuts":1054,"pass":61965,"missing":290,"onlyWoven":0,"onlyThis":0,"mean":0.40494038453864634,"p95":0.762766672645796,"max":1.5768388982344277},{"key":"rot0","cuts":1344,"pass":61840,"missing":264,"onlyWoven":3503,"onlyThis":3378,"mean":0.40690401228603573,"p95":0.7675986467997973,"max":1.5550303589844816},{"key":"rot0.0001","cuts":1016,"pass":61843,"missing":282,"onlyWoven":3460,"onlyThis":3338,"mean":0.4058536064160534,"p95":0.7686996425209713,"max":1.6340256654290215},{"key":"rot0.01","cuts":604,"pass":61883,"missing":304,"onlyWoven":3453,"onlyThis":3371,"mean":0.40523118398387475,"p95":0.7686415022149049,"max":1.566715836780702},{"key":"rot0.1","cuts":412,"pass":61838,"missing":326,"onlyWoven":3491,"onlyThis":3364,"mean":0.405613131034172,"p95":0.768304961736419,"max":1.560908623467924},{"key":"rot1","cuts":296,"pass":61805,"missing":304,"onlyWoven":3516,"onlyThis":3356,"mean":0.4069054607881082,"p95":0.7702674705094523,"max":1.4844879077032829},{"key":"rot10","cuts":272,"pass":61820,"missing":284,"onlyWoven":3524,"onlyThis":3379,"mean":0.4071982320467591,"p95":0.7689838801495057,"max":1.6115909739021959}]},{"setting":{"name":"gradient","sigma":1.2,"slope":0.8,"bow":0.6,"twist":0,"quartic":0},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":65536,"onlyWoven":61961,"onlyThis":0,"mean":2.071411168308748,"p95":2.3695259559161173,"max":2.8486674070040863},{"key":"mirror","cuts":298,"pass":1276,"missing":0,"onlyWoven":60745,"onlyThis":60,"mean":1.5376914947384637,"p95":2.16919604964653,"max":3.1185661701348977},{"key":"woven","cuts":1054,"pass":61961,"missing":285,"onlyWoven":0,"onlyThis":0,"mean":0.4223208059288183,"p95":0.7627902941747493,"max":1.5787287855458771},{"key":"rot0","cuts":1344,"pass":61847,"missing":262,"onlyWoven":3491,"onlyThis":3377,"mean":0.4069450177432925,"p95":0.7676325312776271,"max":1.5567337014381906},{"key":"rot0.0001","cuts":1016,"pass":61835,"missing":265,"onlyWoven":3461,"onlyThis":3335,"mean":0.4063297786072988,"p95":0.7693390019467756,"max":1.6402245516831044},{"key":"rot0.01","cuts":604,"pass":61880,"missing":303,"onlyWoven":3455,"onlyThis":3374,"mean":0.405291114303998,"p95":0.7688119853174271,"max":1.568356019656619},{"key":"rot0.1","cuts":412,"pass":61844,"missing":318,"onlyWoven":3487,"onlyThis":3370,"mean":0.4059609811775029,"p95":0.7677900993741105,"max":1.5656925737028473},{"key":"rot1","cuts":296,"pass":61781,"missing":253,"onlyWoven":3538,"onlyThis":3358,"mean":0.40783770905126093,"p95":0.771141971367598,"max":1.5041505587956863},{"key":"rot10","cuts":272,"pass":61829,"missing":335,"onlyWoven":3514,"onlyThis":3382,"mean":0.40966290774495423,"p95":0.76955590688965,"max":1.594624439204722}]},{"setting":{"name":"mixed","sigma":1.2,"slope":0.8,"bow":0.6,"twist":4,"quartic":2},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":65536,"onlyWoven":28998,"onlyThis":0,"mean":2.8780270564447874,"p95":3.1516216218412865,"max":3.6495142814339943},{"key":"mirror","cuts":298,"pass":0,"missing":0,"onlyWoven":28998,"onlyThis":0,"mean":5.375783620765965,"p95":6.007922842808682,"max":6.957035797275523},{"key":"woven","cuts":1054,"pass":28998,"missing":1,"onlyWoven":0,"onlyThis":0,"mean":0.8138581545360175,"p95":1.2913572238065285,"max":2.226905650121978},{"key":"rot0","cuts":1344,"pass":61826,"missing":278,"onlyWoven":1605,"onlyThis":34433,"mean":0.4078783488934896,"p95":0.7683697285127096,"max":1.5502982485229495},{"key":"rot0.0001","cuts":1016,"pass":61848,"missing":282,"onlyWoven":1570,"onlyThis":34420,"mean":0.40709942785607645,"p95":0.7680679471832832,"max":1.6332673338723112},{"key":"rot0.01","cuts":604,"pass":61852,"missing":325,"onlyWoven":1615,"onlyThis":34469,"mean":0.4068972486576006,"p95":0.7685074851875129,"max":1.5572136984512213},{"key":"rot0.1","cuts":412,"pass":61821,"missing":353,"onlyWoven":1587,"onlyThis":34410,"mean":0.4092914141409345,"p95":0.7685292759557001,"max":1.5515922077193522},{"key":"rot1","cuts":296,"pass":61713,"missing":380,"onlyWoven":1698,"onlyThis":34413,"mean":0.41284576379613636,"p95":0.7717084065596964,"max":1.4565441183399912},{"key":"rot10","cuts":272,"pass":61735,"missing":371,"onlyWoven":1702,"onlyThis":34439,"mean":0.4605072327897046,"p95":0.772283625048459,"max":1.58394651212069}]},{"setting":{"name":"reverse","sigma":1.2,"slope":-0.8,"bow":-0.6,"twist":4,"quartic":-2},"rows":[{"key":"packed","cuts":165,"pass":0,"missing":0,"onlyWoven":0,"onlyThis":0,"mean":4.1444907261864,"p95":4.721579698334949,"max":5.936220845901687},{"key":"mirror","cuts":298,"pass":0,"missing":65536,"onlyWoven":0,"onlyThis":0,"mean":2.739413952058566,"p95":3.0541652160931676,"max":3.6087523485678616},{"key":"woven","cuts":1054,"pass":0,"missing":1,"onlyWoven":0,"onlyThis":0,"mean":1.3888377807755483,"p95":1.5421497393758727,"max":2.203851782639049},{"key":"rot0","cuts":1344,"pass":61803,"missing":286,"onlyWoven":0,"onlyThis":61803,"mean":0.4080690516916416,"p95":0.7689391747664445,"max":1.546088848835268},{"key":"rot0.0001","cuts":1016,"pass":61829,"missing":312,"onlyWoven":0,"onlyThis":61829,"mean":0.40758673287342667,"p95":0.7687102785184265,"max":1.6211214643115},{"key":"rot0.01","cuts":604,"pass":61852,"missing":325,"onlyWoven":0,"onlyThis":61852,"mean":0.40728899780012967,"p95":0.7687128509796253,"max":1.5586445871579713},{"key":"rot0.1","cuts":412,"pass":61813,"missing":364,"onlyWoven":0,"onlyThis":61813,"mean":0.4105594569311885,"p95":0.7692135560969007,"max":1.545601765949641},{"key":"rot1","cuts":296,"pass":61804,"missing":301,"onlyWoven":0,"onlyThis":61804,"mean":0.4132220672332636,"p95":0.769861229377625,"max":1.4870328035664784},{"key":"rot10","cuts":272,"pass":61748,"missing":258,"onlyWoven":0,"onlyThis":61748,"mean":0.4628437251820745,"p95":0.7715645009041054,"max":1.6263464935785805}]}]}}
 
 return {layoutData}
 })()
 
-const module19=(()=>{
-const { check, rng, compile, transfer }=module0
-const { mask, score }=module1
+const module20=(()=>{
+const { check, rng, compile, transfer }=module1
+const { mask, score }=module2
 
 // Work on the 16 x 16 upper left quadrant. Every orbit contains one site
 // from each quadrant and has vanishing x, y, xy and x²−y² moments.
@@ -2439,11 +2606,11 @@ function comparePlacement(plans,seed,params) {
 return {expand,describe,optimize,field,layoutResult,comparePlacement}
 })()
 
-const module20=(()=>{
-const { check }=module0
-const { csv }=module3
-const { bestEnvelope }=module13
-const { replay }=module14
+const module21=(()=>{
+const { check }=module1
+const { csv }=module4
+const { bestEnvelope }=module14
+const { replay }=module15
 
 // Plan a simultaneous batch. Do not consult the simulated die, use previous
 // answers for a different trim or invent output codes for missing readings.
@@ -2505,12 +2672,12 @@ function envelopeCsv(result) {
 return {schedule,requestsCsv,combineReadings,envelopeCsv}
 })()
 
-const module21=(()=>{
-const { preset }=module3
-const { fabricate, score, bound }=module1
-const { transfer, convert }=module0
-const { probeTrim, probeEdges, assess, verdict }=module9
-const { refine }=module12
+const module22=(()=>{
+const { preset }=module4
+const { fabricate, score, bound }=module2
+const { transfer, convert }=module1
+const { probeTrim, probeEdges, assess, verdict }=module10
+const { refine }=module13
 
 // Reproduce the first mirrored false pass after targeted measurements.
 // Freeze one record before varying the declared bound.
@@ -2541,15 +2708,15 @@ function biasReplay(capture,epsilon) {
 return {biasCapture,biasReplay}
 })()
 
-const module22=(()=>{
+const module23=(()=>{
 const campaign = {"total":24576,"budget":{"settings":{"bits":10,"sigma":2.4,"slope":0.8,"bow":0.6,"offset":0.08,"memory":0.00025,"trim":[0,0,0,0,0,0,0,0,0,0]},"epsilon":0.015625,"limit":0.75,"cells":[{"layout":"mirror","fraction":2,"budget":1,"pass":5209,"fail":426,"unresolved":18941,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":20888,"exact":13317,"before":2885,"fullScans":24576,"pruned":1603589,"reads":1105035264,"exhaustive":24738988032,"loss":761.4061455630579,"bound":12649.75,"maxLoss":0.5020201605894385,"worstSeed":2620507,"firstUnresolved":2616002},{"layout":"mirror","fraction":2,"budget":4,"pass":5923,"fail":352,"unresolved":18301,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21160,"exact":13867,"before":2885,"fullScans":98267,"pruned":1618462,"reads":2009665980,"exhaustive":24738988032,"loss":640.0208709037458,"bound":10754.46875,"maxLoss":0.334862892464173,"worstSeed":2629303,"firstUnresolved":2616002},{"layout":"mirror","fraction":2,"budget":12,"pass":5946,"fail":349,"unresolved":18281,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21118,"exact":13849,"before":2885,"fullScans":255548,"pruned":1620081,"reads":3940447536,"exhaustive":24738988032,"loss":653.061432528433,"bound":10496.5625,"maxLoss":0.4089011664777189,"worstSeed":2635906,"firstUnresolved":2616002},{"layout":"mirror","fraction":4,"budget":1,"pass":19046,"fail":2251,"unresolved":3279,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21113,"exact":16124,"before":2885,"fullScans":24576,"pruned":1873511,"reads":1289207808,"exhaustive":28862152704,"loss":406.8933105893365,"bound":4726.515625,"maxLoss":0.2760877149735279,"worstSeed":2632366,"firstUnresolved":2616006},{"layout":"mirror","fraction":4,"budget":4,"pass":19499,"fail":2013,"unresolved":3064,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21451,"exact":18472,"before":2885,"fullScans":77334,"pruned":1879491,"reads":2044807884,"exhaustive":28862152704,"loss":130.30953805005203,"bound":3269.484375,"maxLoss":0.16597473525229844,"worstSeed":2629681,"firstUnresolved":2616008},{"layout":"mirror","fraction":4,"budget":12,"pass":19507,"fail":2010,"unresolved":3059,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21464,"exact":18513,"before":2885,"fullScans":106987,"pruned":1879825,"reads":2469498150,"exhaustive":28862152704,"loss":127.14458627573848,"bound":3144.8125,"maxLoss":0.12917881500720796,"worstSeed":2625240,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":1,"pass":20590,"fail":2814,"unresolved":1172,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21229,"exact":16477,"before":2885,"fullScans":24576,"pruned":1901420,"reads":1565466624,"exhaustive":35046899712,"loss":352.65484409707926,"bound":2575.4765625,"maxLoss":0.30155693487557755,"worstSeed":2635428,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":4,"pass":20909,"fail":2529,"unresolved":1138,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21527,"exact":20526,"before":2885,"fullScans":66240,"pruned":1905914,"reads":2290045248,"exhaustive":35046899712,"loss":26.382303295142776,"bound":1320.5,"maxLoss":0.17503639904646207,"worstSeed":2616816,"firstUnresolved":2616008},{"layout":"mirror","fraction":7,"budget":12,"pass":20914,"fail":2519,"unresolved":1143,"wrongPass":0,"wrongFail":0,"feasible":21558,"selectedPass":21534,"exact":20608,"before":2885,"fullScans":82887,"pruned":1906103,"reads":2579553225,"exhaustive":35046899712,"loss":22.297052248372623,"bound":1232.9609375,"maxLoss":0.05196358834378145,"worstSeed":2631971,"firstUnresolved":2616008},{"layout":"woven","fraction":2,"budget":1,"pass":5240,"fail":139,"unresolved":19197,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22298,"exact":12776,"before":10985,"fullScans":24576,"pruned":1332519,"reads":1105035264,"exhaustive":24738988032,"loss":646.3148821141738,"bound":13465.9375,"maxLoss":0.3918727163537028,"worstSeed":2616635,"firstUnresolved":2616001},{"layout":"woven","fraction":2,"budget":4,"pass":5851,"fail":103,"unresolved":18622,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22512,"exact":12772,"before":10985,"fullScans":98301,"pruned":1360033,"reads":2010083364,"exhaustive":24738988032,"loss":606.9458899847713,"bound":11088.75,"maxLoss":0.36763592736440387,"worstSeed":2625387,"firstUnresolved":2616001},{"layout":"woven","fraction":2,"budget":12,"pass":5866,"fail":106,"unresolved":18604,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22485,"exact":12723,"before":10985,"fullScans":290321,"pruned":1362392,"reads":4367320884,"exhaustive":24738988032,"loss":624.0430733271421,"bound":10553.578125,"maxLoss":0.4057425660966629,"worstSeed":2634114,"firstUnresolved":2616001},{"layout":"woven","fraction":4,"budget":1,"pass":20323,"fail":1380,"unresolved":2873,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22333,"exact":14372,"before":10985,"fullScans":24576,"pruned":1826668,"reads":1289207808,"exhaustive":28862152704,"loss":430.70471731310846,"bound":5486.453125,"maxLoss":0.3379579350476405,"worstSeed":2634967,"firstUnresolved":2616004},{"layout":"woven","fraction":4,"budget":4,"pass":20752,"fail":1164,"unresolved":2660,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22643,"exact":16680,"before":10985,"fullScans":90081,"pruned":1835934,"reads":2227370418,"exhaustive":28862152704,"loss":161.5883169994279,"bound":3489.265625,"maxLoss":0.22939051796040388,"worstSeed":2637855,"firstUnresolved":2616004},{"layout":"woven","fraction":4,"budget":12,"pass":20768,"fail":1140,"unresolved":2668,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22667,"exact":16748,"before":10985,"fullScans":141479,"pruned":1837031,"reads":2963492574,"exhaustive":28862152704,"loss":154.76725061416528,"bound":3199.84375,"maxLoss":0.1397377451655757,"worstSeed":2628717,"firstUnresolved":2616004},{"layout":"woven","fraction":7,"budget":1,"pass":21672,"fail":1884,"unresolved":1020,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22282,"exact":13844,"before":10985,"fullScans":24576,"pruned":1866562,"reads":1565466624,"exhaustive":35046899712,"loss":478.0731001675538,"bound":3342.3203125,"maxLoss":0.29809656561212705,"worstSeed":2626021,"firstUnresolved":2616038},{"layout":"woven","fraction":7,"budget":4,"pass":22112,"fail":1490,"unresolved":974,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22736,"exact":19044,"before":10985,"fullScans":80011,"pruned":1874621,"reads":2529536709,"exhaustive":35046899712,"loss":35.70254584582342,"bound":1462.1171875,"maxLoss":0.1612912989595543,"worstSeed":2635836,"firstUnresolved":2616038},{"layout":"woven","fraction":7,"budget":12,"pass":22132,"fail":1463,"unresolved":981,"wrongPass":0,"wrongFail":0,"feasible":22791,"selectedPass":22769,"exact":19258,"before":10985,"fullScans":109848,"pruned":1875183,"reads":3048431976,"exhaustive":35046899712,"loss":27.797782741537496,"bound":1252.09375,"maxLoss":0.062082285506221524,"worstSeed":2636502,"firstUnresolved":2616038}],"pairs":[{"layout":"mirror","x":0,"y":1,"both":5158,"onlyX":51,"onlyY":765,"neither":18602},{"layout":"mirror","x":1,"y":2,"both":5923,"onlyX":0,"onlyY":23,"neither":18630},{"layout":"mirror","x":0,"y":3,"both":5209,"onlyX":0,"onlyY":13837,"neither":5530},{"layout":"mirror","x":1,"y":4,"both":5923,"onlyX":0,"onlyY":13576,"neither":5077},{"layout":"mirror","x":2,"y":5,"both":5946,"onlyX":0,"onlyY":13561,"neither":5069},{"layout":"mirror","x":3,"y":6,"both":18990,"onlyX":56,"onlyY":1600,"neither":3930},{"layout":"mirror","x":4,"y":7,"both":19497,"onlyX":2,"onlyY":1412,"neither":3665},{"layout":"mirror","x":5,"y":8,"both":19507,"onlyX":0,"onlyY":1407,"neither":3662},{"layout":"mirror","x":5,"y":7,"both":19505,"onlyX":2,"onlyY":1404,"neither":3665},{"layout":"woven","x":0,"y":1,"both":5176,"onlyX":64,"onlyY":675,"neither":18661},{"layout":"woven","x":1,"y":2,"both":5848,"onlyX":3,"onlyY":18,"neither":18707},{"layout":"woven","x":0,"y":3,"both":5240,"onlyX":0,"onlyY":15083,"neither":4253},{"layout":"woven","x":1,"y":4,"both":5851,"onlyX":0,"onlyY":14901,"neither":3824},{"layout":"woven","x":2,"y":5,"both":5866,"onlyX":0,"onlyY":14902,"neither":3808},{"layout":"woven","x":3,"y":6,"both":20208,"onlyX":115,"onlyY":1464,"neither":2789},{"layout":"woven","x":4,"y":7,"both":20749,"onlyX":3,"onlyY":1363,"neither":2461},{"layout":"woven","x":5,"y":8,"both":20768,"onlyX":0,"onlyY":1364,"neither":2444},{"layout":"woven","x":5,"y":7,"both":20765,"onlyX":3,"onlyY":1347,"neither":2461}]},"retest":{"groups":[{"name":"matched","first":2616001,"source":16000001,"sigma":2.4,"slope":0.8,"bow":0.6,"offset":0.08,"memory":0.00025},{"name":"shift","first":3616001,"source":26000001,"sigma":3,"slope":-1,"bow":-0.45,"offset":-0.12,"memory":0.0006}],"settings":{"fraction":4,"epsilon":0.015625,"budget":4,"limit":0.75},"cells":[{"group":"matched","layout":"mirror","initial":{"pass":19499,"fail":2013,"unresolved":3064},"focused":{"pass":20843,"fail":2626,"unresolved":1107},"full":{"pass":20868,"fail":2636,"unresolved":1072},"truthPass":21451,"wrong":0,"perRound":[21512,1318,433,1313,0,0,0,0,0],"focusedOnly":134,"fullOnly":169,"fineReads":46020,"fullReads":53286024,"coarseReads":2044807884,"worstReads":101,"firstRecovery":2616018,"firstAmbiguous":2616008},{"group":"matched","layout":"woven","initial":{"pass":20752,"fail":1164,"unresolved":2660},"focused":{"pass":22061,"fail":1575,"unresolved":940},"full":{"pass":22084,"fail":1591,"unresolved":901},"truthPass":22643,"wrong":0,"perRound":[21916,1181,373,1106,0,0,0,0,0],"focusedOnly":105,"fullOnly":144,"fineReads":47134,"fullReads":46260060,"coarseReads":2227370418,"worstReads":143,"firstRecovery":2616004,"firstAmbiguous":2616038},{"group":"shift","layout":"mirror","initial":{"pass":14179,"fail":5417,"unresolved":4980},"focused":{"pass":16213,"fail":6469,"unresolved":1894},"full":{"pass":16258,"fail":6497,"unresolved":1821},"truthPass":17210,"wrong":0,"perRound":[19596,1973,760,2247,0,0,0,0,0],"focusedOnly":239,"fullOnly":312,"fineReads":68601,"fullReads":86607180,"coarseReads":2106521382,"worstReads":126,"firstRecovery":3616003,"firstAmbiguous":3616006},{"group":"shift","layout":"woven","initial":{"pass":15738,"fail":4140,"unresolved":4698},"focused":{"pass":17765,"fail":5133,"unresolved":1678},"full":{"pass":17824,"fail":5123,"unresolved":1629},"truthPass":18753,"wrong":0,"perRound":[19878,2049,627,2022,0,0,0,0,0],"focusedOnly":216,"fullOnly":265,"fineReads":76116,"fullReads":81702918,"coarseReads":2221942380,"worstReads":116,"firstRecovery":3616002,"firstAmbiguous":3616020}]},"stress":[{"layout":"mirror","name":"constant","bound":0.015625,"truthPass":21451,"initial":{"pass":19587,"fail":1911,"unresolved":3078,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":21026,"fail":2477,"unresolved":1073,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46147},{"layout":"mirror","name":"alternating","bound":0.015625,"truthPass":21451,"initial":{"pass":19402,"fail":2155,"unresolved":3019,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":20625,"fail":2752,"unresolved":1199,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":47324},{"layout":"mirror","name":"drift","bound":0.015625,"truthPass":21451,"initial":{"pass":19583,"fail":1943,"unresolved":3050,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":20950,"fail":2534,"unresolved":1092,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46622},{"layout":"mirror","name":"understated","bound":0.015625,"truthPass":21451,"initial":{"pass":19692,"fail":1857,"unresolved":3027,"falsePass":2,"falseFail":0,"outside":1860,"firstFalsePass":{"seed":2623883,"trim":[-2,0],"actual":0.7567441681808305,"lower":0.609375,"upper":0.71875},"firstFalseFail":null},"focused":{"pass":21076,"fail":2413,"unresolved":1087,"falsePass":63,"falseFail":0,"outside":2060,"firstFalsePass":{"seed":2616105,"trim":[-2,-0.5],"actual":0.7837423876501362,"lower":0.703125,"upper":0.75},"firstFalseFail":null},"extra":43609},{"layout":"mirror","name":"restored","bound":0.125,"truthPass":21451,"initial":{"pass":13343,"fail":372,"unresolved":10861,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":14900,"fail":662,"unresolved":9014,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":617014},{"layout":"woven","name":"constant","bound":0.015625,"truthPass":22643,"initial":{"pass":20891,"fail":1088,"unresolved":2597,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22233,"fail":1457,"unresolved":886,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":47878},{"layout":"woven","name":"alternating","bound":0.015625,"truthPass":22643,"initial":{"pass":20636,"fail":1237,"unresolved":2703,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22073,"fail":1565,"unresolved":938,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":46381},{"layout":"woven","name":"drift","bound":0.015625,"truthPass":22643,"initial":{"pass":20829,"fail":1118,"unresolved":2629,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22132,"fail":1510,"unresolved":934,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":48669},{"layout":"woven","name":"understated","bound":0.015625,"truthPass":22643,"initial":{"pass":20941,"fail":1063,"unresolved":2572,"falsePass":0,"falseFail":0,"outside":1776,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":22259,"fail":1411,"unresolved":906,"falsePass":39,"falseFail":0,"outside":1913,"firstFalsePass":{"seed":2616408,"trim":[0,0.5],"actual":0.7585779562202788,"lower":0.703125,"upper":0.75},"firstFalseFail":null},"extra":47139},{"layout":"woven","name":"restored","bound":0.125,"truthPass":22643,"initial":{"pass":14286,"fail":107,"unresolved":10183,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"focused":{"pass":16181,"fail":213,"unresolved":8182,"falsePass":0,"falseFail":0,"outside":0,"firstFalsePass":null,"firstFalseFail":null},"extra":564939}],"rc":{"draws":8192,"first":6160001,"conductance":74.84062043356595,"dcPass":7721,"settings":[{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":50},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":100},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":250},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":1000},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":5,"stepPs":2500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":0.13361727818486938,"scaling":0,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":0.328865111500625,"scaling":0.25,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":1,"scaling":0.5,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":3.5280062532917635,"scaling":0.75,"topFf":0,"bottomPct":15,"stepPs":2500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":50},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":100},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":250},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":500},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":1000},{"unitFf":8,"rKohm":13.669047558312137,"scaling":1,"topFf":0,"bottomPct":15,"stepPs":2500}],"rows":[{"index":0,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":9.122096770776762,"worstSeed":6163830,"maximum":290.9715029966401,"p50":290.31986222796775,"p95":290.6162358262034},{"index":1,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.424255478678305,"worstSeed":6164767,"maximum":230.0767598071206,"p50":229.47714306529775,"p95":229.74632353525374},{"index":2,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":17.215980093462043,"worstSeed":6168017,"maximum":136.81322957953205,"p50":136.36915648183538,"p95":136.57168082115982},{"index":3,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":20.820914891262085,"worstSeed":6168017,"maximum":79.362880959921,"p50":79.03252339961662,"p95":79.1824981622674},{"index":4,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.528270573908294,"worstSeed":6163830,"maximum":28.41951485803054,"p50":28.2731958026431,"p95":28.3332419694554},{"index":5,"pass":326,"missing":636,"stable":0,"lost":7405,"gained":10,"meanPj":24.56293083135592,"worstSeed":6161002,"maximum":0.7737998579421514,"p50":0.7663787132701998,"p95":0.7695703413365891},{"index":6,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":11.06703842911411,"worstSeed":6163830,"maximum":199.88751407052382,"p50":199.2947660363027,"p95":199.56756777956798},{"index":7,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.827377096696267,"worstSeed":6164767,"maximum":140.87869254621194,"p50":140.3784286271744,"p95":140.60612913097276},{"index":8,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":20.061815542874285,"worstSeed":6164767,"maximum":64.89403686102003,"p50":64.54657297120141,"p95":64.70838914792569},{"index":9,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.18244984251064,"worstSeed":6163830,"maximum":26.794548803778753,"p50":26.638142798724004,"p95":26.706791787367905},{"index":10,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.441061395377766,"worstSeed":6163830,"maximum":3.200137410814193,"p50":3.174904180890394,"p95":3.185460062441962},{"index":11,"pass":7726,"missing":38,"stable":8192,"lost":2,"gained":7,"meanPj":24.589088220924594,"worstSeed":6161002,"maximum":0.00429690275205985,"p50":0.004223919691980882,"p95":0.004255596357154445},{"index":12,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.268035384260973,"worstSeed":6163830,"maximum":125.28994820763785,"p50":124.74560220918988,"p95":124.99323889203043},{"index":13,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":16.368608598399344,"worstSeed":6164767,"maximum":79.8133021224649,"p50":79.41164071160193,"p95":79.59615152797},{"index":14,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":21.742633379004864,"worstSeed":6168017,"maximum":30.320588517048947,"p50":30.08169096530827,"p95":30.1918304289496},{"index":15,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.05149325534046,"worstSeed":6168017,"maximum":7.077330348715037,"p50":7.0159313399371115,"p95":7.0427417634589915},{"index":16,"pass":7229,"missing":148,"stable":0,"lost":631,"gained":139,"meanPj":24.56815083968805,"worstSeed":6163830,"maximum":0.30303301615856526,"p50":0.29954891755329527,"p95":0.300998419284241},{"index":17,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.589280025718796,"worstSeed":6161002,"maximum":0.000021235961696675076,"p50":0.000020714973743451992,"p95":0.00002094263356866577},{"index":18,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.743816830604475,"worstSeed":6163830,"maximum":61.69535868258998,"p50":61.1899053407879,"p95":61.414003966533755},{"index":19,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":17.065378836153652,"worstSeed":6163830,"maximum":37.868558990110614,"p50":37.53245007670898,"p95":37.684979915443364},{"index":20,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":22.4655992033638,"worstSeed":6161999,"maximum":11.144894871225972,"p50":10.97723091742293,"p95":11.053527699015575},{"index":21,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.31341339887733,"worstSeed":6168017,"maximum":1.7136730551802941,"p50":1.6863826176910948,"p95":1.6985217640572614},{"index":22,"pass":7708,"missing":45,"stable":8192,"lost":41,"gained":28,"meanPj":24.58421697391134,"worstSeed":6163830,"maximum":0.034498915878941716,"p50":0.03386689925162045,"p95":0.034133454972732125},{"index":23,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.58928142603755,"worstSeed":6161002,"maximum":2.6655612828108133e-7,"p50":2.582967510988965e-7,"p95":2.6183744239460793e-7},{"index":24,"pass":8173,"missing":0,"stable":6561,"lost":0,"gained":452,"meanPj":12.647688388328696,"worstSeed":6162559,"maximum":0.5751346688397234,"p50":0.18132517549116756,"p95":0.32890401926567847},{"index":25,"pass":8080,"missing":0,"stable":7995,"lost":0,"gained":359,"meanPj":17.012351223117765,"worstSeed":6167727,"maximum":0.41011573168628956,"p50":0.11301923745831743,"p95":0.22347814223627438},{"index":26,"pass":7841,"missing":20,"stable":8192,"lost":0,"gained":120,"meanPj":22.544083943603717,"worstSeed":6161999,"maximum":0.13110124512442667,"p50":0.033395289301779485,"p95":0.07163981061324876},{"index":27,"pass":7739,"missing":35,"stable":8192,"lost":0,"gained":18,"meanPj":24.357525962512874,"worstSeed":6161999,"maximum":0.015611653104059542,"p50":0.003934715450498061,"p95":0.00854533352838871},{"index":28,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.58630401128817,"worstSeed":6161999,"maximum":0.00020056781107768984,"p50":0.00005081221053160334,"p95":0.00011032351409312469},{"index":29,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":24.589281456471923,"worstSeed":6167727,"maximum":4.2376768760732375e-10,"p50":1.0768985703180078e-10,"p95":2.34194885706529e-10},{"index":30,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":10.823955915699589,"worstSeed":6163830,"maximum":377.35896829731524,"p50":376.798900345667,"p95":377.0396876276899},{"index":31,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.302184420845004,"worstSeed":6163830,"maximum":277.0747765752616,"p50":276.4058830899645,"p95":276.6977730644122},{"index":32,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":19.366911577945434,"worstSeed":6168017,"maximum":167.82267453407218,"p50":167.3109421889755,"p95":167.54380725191004},{"index":33,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":23.31662259517171,"worstSeed":6164767,"maximum":89.65630272342452,"p50":89.2831995710996,"p95":89.45368620746311},{"index":34,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":26.52271589487849,"worstSeed":6163830,"maximum":38.03416676453571,"p50":37.84156427115474,"p95":37.92111749067513},{"index":35,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.968177255393726,"worstSeed":6161002,"maximum":1.5386494054992,"p50":1.525132419148207,"p95":1.5310148750414783},{"index":36,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":12.672063214014925,"worstSeed":6163830,"maximum":255.1157853922926,"p50":254.41026239300743,"p95":254.70567759079603},{"index":37,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":16.6913005551241,"worstSeed":6163830,"maximum":175.86093580313764,"p50":175.2860638874281,"p95":175.54166066049538},{"index":38,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":22.433850335379688,"worstSeed":6168017,"maximum":79.0084004321273,"p50":78.65723410462743,"p95":78.81452502973633},{"index":39,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":26.093907519016888,"worstSeed":6168017,"maximum":34.865027822065855,"p50":34.66138219901359,"p95":34.75087889477513},{"index":40,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.772222049550248,"worstSeed":6163830,"maximum":5.26866385763293,"p50":5.227739664627848,"p95":5.244632327059605},{"index":41,"pass":7723,"missing":39,"stable":8192,"lost":13,"gained":15,"meanPj":28.021293961571974,"worstSeed":6161002,"maximum":0.013381614890306537,"p50":0.013172747003011409,"p95":0.013262441058031982},{"index":42,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":13.827164396707838,"worstSeed":6163830,"maximum":168.7342322266329,"p50":168.07079279980968,"p95":168.34811022467045},{"index":43,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":18.30788650534738,"worstSeed":6163830,"maximum":101.62731313497738,"p50":101.14507400465891,"p95":101.36078460002898},{"index":44,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":24.35473353383478,"worstSeed":6168017,"maximum":36.884217125923016,"p50":36.59611735476372,"p95":36.73051347608779},{"index":45,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.222982522106086,"worstSeed":6168017,"maximum":10.215812811516827,"p50":10.126987449107503,"p95":10.165958777443336},{"index":46,"pass":5183,"missing":373,"stable":0,"lost":2692,"gained":154,"meanPj":27.980161684442724,"worstSeed":6163830,"maximum":0.5918766918710503,"p50":0.5852041545256839,"p95":0.5879596923186057},{"index":47,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.02189707399543,"worstSeed":6161002,"maximum":0.00009904852112185836,"p50":0.0000968106591585638,"p95":0.00009777915954600758},{"index":48,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.303414666078677,"worstSeed":6163830,"maximum":92.97843960710469,"p50":92.35862014144135,"p95":92.61732224638615},{"index":49,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":19.066983457346886,"worstSeed":6163830,"maximum":48.153613000164,"p50":47.73799796316217,"p95":47.92047530495887},{"index":50,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":25.217113696958823,"worstSeed":6161999,"maximum":14.216910241585879,"p50":14.002515302980726,"p95":14.09947649617581},{"index":51,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":27.588891163071004,"worstSeed":6168017,"maximum":2.642398976550595,"p50":2.600620089624101,"p95":2.6194855303903353},{"index":52,"pass":7684,"missing":50,"stable":8192,"lost":95,"gained":58,"meanPj":28.010700660346092,"worstSeed":6163830,"maximum":0.0755196520928223,"p50":0.07416968849008754,"p95":0.07475158343237354},{"index":53,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.02190359172153,"worstSeed":6161002,"maximum":0.0000016450786120003613,"p50":0.0000015980162402229325,"p95":0.0000016183923889911966},{"index":54,"pass":0,"missing":8192,"stable":0,"lost":7721,"gained":0,"meanPj":14.25942793517094,"worstSeed":6163830,"maximum":25.365739668536094,"p50":24.77764379348099,"p95":25.021569305268315},{"index":55,"pass":0,"missing":6186,"stable":0,"lost":7721,"gained":0,"meanPj":19.055856243531675,"worstSeed":6162559,"maximum":1.5874137264232218,"p50":1.2007535322581475,"p95":1.3639022415358681},{"index":56,"pass":7873,"missing":15,"stable":8192,"lost":0,"gained":152,"meanPj":25.314799457831942,"worstSeed":6161999,"maximum":0.1714584935207597,"p50":0.04380258669809223,"p95":0.09360846458906735},{"index":57,"pass":7747,"missing":32,"stable":8192,"lost":0,"gained":26,"meanPj":27.65122748034044,"worstSeed":6161999,"maximum":0.02491342594689172,"p50":0.006278954412934468,"p95":0.013636476598463787},{"index":58,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.014949536225576,"worstSeed":6161999,"maximum":0.00046904088159749335,"p50":0.00011870993640172856,"p95":0.00025763954351987195},{"index":59,"pass":7721,"missing":38,"stable":8192,"lost":0,"gained":0,"meanPj":28.021903773633884,"worstSeed":6167727,"maximum":3.0651676752313506e-9,"p50":7.828191428416176e-10,"p95":1.7043930711224675e-9}]}}
 
 return {campaign}
 })()
 
-const module23=(()=>{
-const { check, characterize, transfer }=module0
-const { fabricate, bound, stats, schema }=module1
+const module24=(()=>{
+const { check, characterize, transfer }=module1
+const { fabricate, bound, stats, schema }=module2
 
 const rcDefaults=Object.freeze({unitFf:8,rKohm:1,scaling:.5,topFf:0,bottomPct:5,stepPs:500})
 const vector=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
@@ -2679,36 +2846,47 @@ function circuit(project,settings=rcDefaults) {
 return {rcDefaults,circuit}
 })()
 
-const module24=(()=>{
-const { check, convert }=module0
-const { tune, bound }=module1
-const { preset, presets, inspect, csv, readCsv }=module3
-const { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum }=module5
-const { study }=module6
-const { chip, graph, colors, palette }=module7
-const { encodeRom }=module8
-const { measure, limitsCsv, replay, compactProbe, verificationCsv, fixedTest, sweepTest, refineReport, refinedCsv }=module14
-const { carryGroups, carryReport }=module15
-const { correctCode }=module11
-const { pico }=module16
-const { trace }=module17
-const { layoutData }=module18
-const { comparePlacement }=module19
-const { combineReadings, requestsCsv, schedule, envelopeCsv }=module20
-const { bestEnvelope }=module13
-const { biasCapture, biasReplay }=module21
-const { campaign }=module22
-const { assess }=module9
-const { circuit, rcDefaults }=module23
+const module25=(()=>{
+const { bindFinder, findButton, labEnglish, rememberLanguage }=module0
+const { check, convert }=module1
+const { tune, bound }=module2
+const { preset, presets, inspect, csv, readCsv }=module4
+const { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum }=module6
+const { study }=module7
+const { chip, graph, colors, palette }=module8
+const { encodeRom }=module9
+const { measure, limitsCsv, replay, compactProbe, verificationCsv, fixedTest, sweepTest, refineReport, refinedCsv }=module15
+const { carryGroups, carryReport }=module16
+const { correctCode }=module12
+const { pico }=module17
+const { trace }=module18
+const { layoutData }=module19
+const { comparePlacement }=module20
+const { combineReadings, requestsCsv, schedule, envelopeCsv }=module21
+const { bestEnvelope }=module14
+const { biasCapture, biasReplay }=module22
+const { campaign }=module23
+const { assess }=module10
+const { circuit, rcDefaults }=module24
 
 const $=sel=>document.querySelector(sel)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
 const tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
 const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static',recover:'probe',ambiguous:'probe'}
-let en=false, id=presets.includes(location.hash.slice(1))?location.hash.slice(1):'gradient'
 const chapters=['study','budget','retest','bias']
-let chapter=chapters.includes(location.hash.slice(1))?location.hash.slice(1):'study'
-let tab=chapter!=='study'?'study':tabs.includes(location.hash.slice(1))?location.hash.slice(1):intro[id]
+function readLabRoute() {
+  const [key,view,extra]=location.hash.slice(1).split('/')
+  if (extra!==undefined) return null
+  const known=value=>tabs.includes(value)||chapters.includes(value)
+  if (presets.includes(key)&&(view===undefined||known(view))) return {key,view:view??intro[key]}
+  if (view===undefined&&known(key)) return {key:null,view:key}
+  return null
+}
+const entry=readLabRoute()
+let en=labEnglish(), id=entry?.key??'gradient'
+const firstView=entry?.view??intro[id]
+let chapter=chapters.includes(firstView)?firstView:'study'
+let tab=chapters.includes(firstView)?'study':firstView
 let p=preset(id), d=inspect(p), cache={}, imports={}, cursor=511, input=510.3, bit=0, mode='banks', bin=173, zoom=false, focusCell=null
 const l=(zh,english)=>en?english:zh
 const num=(x,n=3)=>Number.isFinite(x)?(+x.toFixed(n)).toString():String(x)
@@ -2725,13 +2903,18 @@ const hint=text=>`<p class="note">${text}</p>`
 const legend=labels=>`<div class="legend">${labels.map((v,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${v}</span>`).join('')}</div>`
 const bar=(v,max,color)=>`<div class="bar"><div style="width:${100*v/max}%;background:${color}"></div></div>`
 const layouts=()=>[['packed',l('连续排列','Packed')],['mirror',l('中心镜像','Mirrored')],['woven',l('镜像交织','Interleaved')]]
-const labNames=()=>l(['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
+const bilingual=(keys,zh,us)=>keys.map((key,i)=>[key,zh[i],us[i]])
+const viewList=bilingual(tabs,['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
+const chapterList=bilingual(chapters,['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
+const demoList=bilingual(presets,
+  ['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声','两次补测确认通过','仍然无法判定'],
+  ['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise','Two extra readings','Unresolved after retest'])
+const labNames=()=>viewList.map(row=>l(row[1],row[2]))
 function controls() {
   const {bits,layout,sigma,slope,bow,offset,memory,seed,trim}=p.die
-  const names=l(['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声'],['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise'])
-  names.push(l('两次补测确认通过','Two extra readings'),l('仍然无法判定','Unresolved after retest'))
+  const names=demoList.map(row=>l(row[1],row[2]))
   $('header').innerHTML=`<div class="width"><div class="brand"><svg viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" rx="12" fill="#184fd8"/><path d="M8 33H15V24H23V16H32V10H38" stroke="white" fill="none" stroke-width="3.5"/><path d="M24 33H36" stroke="#65ebcf" stroke-width="4"/></svg><div><h1>BitForge</h1><small>016 / SAR ADC LAB</small></div></div>
-  <div class="actions">${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
+  <div class="actions">${findButton(en)}${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
   $('aside').innerHTML=`<div class="row"><h3>${l('实验工程','Experiment')}</h3>${btn('fold',l('参数设置','Settings')) .replace('<button','<button id="fold"')}${btn('reset',l('重置','Reset'),'link')}</div>
   <div class="wide"><label><small>${l('载入示例','Load preset')}</small>${select('preset',id,[...(id===''?[['',l('自定义','Custom')]]:[]),...presets.map((v,i)=>[v,names[i]])])}</label></div>
   <div class="settings"><section><h3>${l('电荷再分配阵列','Charge array')}</h3>
@@ -2975,7 +3158,7 @@ function rcView() {
 }
 
 function studyView() {
-  const names=l(['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
+  const names=chapterList.map(row=>l(row[1],row[2]))
   const controls=`<div class="actions">${chapters.map((key,i)=>btn('chapter-'+key,names[i],chapter===key?'active':'')).join('')}</div>`
   return controls+({study:symmetryView,bias:biasView,budget:budgetView,retest:retestView})[chapter]()
 }
@@ -3296,7 +3479,16 @@ function drawLayouts() {
   }
 }
 
+function syncLabRoute() {
+  const viewKey=tab==='study'?chapter:tab
+  const route=id?'#'+id+(viewKey===intro[id]?'':'/'+viewKey):'#'+viewKey
+  if (location.hash!==route) history.replaceState(null,'',route)
+}
 function render(full=true) {
+  const viewKey=tab==='study'?chapter:tab
+  const selected=tab==='study'?chapterList.find(r=>r[0]===chapter):viewList.find(r=>r[0]===tab)
+  document.title=l(selected[1],selected[2])+' · BitForge'
+  syncLabRoute()
   const fold=$('#banks')?.open
   const active=document.activeElement
   const key=active?.dataset.field,action=active?.dataset.action
@@ -3430,7 +3622,7 @@ function act(key) {
     case 'save': return save('BitForge',p)
     case 'open': case 'codesImport': case 'pairsImport': case 'countsImport': return pickFile(key)
     case 'simulation': imports={}; cache={}; break
-    case 'lang': en=!en; return render()
+    case 'lang': en=!en; rememberLanguage(en); return render()
     case 'banks': case 'errors': mode=key; return render(false)
     case 'next': return edit('seed',(p.die.seed+1)>>>0)
     case 'nextBit': bit=(bit+1)%d.adc.bits; probeIndex=null; break
@@ -3574,11 +3766,22 @@ document.addEventListener('click',event=>{
   } catch(e) { alertError(e) }
 })
 window.addEventListener('hashchange',()=>{
-  const key=location.hash.slice(1)
-  if (chapters.includes(key)) { chapter=key; return act('tab-study') }
-  if (presets.includes(key)) reset(preset(key),key,intro[key])
-  if (tabs.includes(key)) act('tab-'+key)
+  const route=readLabRoute()
+  if (!route) return syncLabRoute()
+  const {key,view}=route
+  chapter=chapters.includes(view)?view:'study'
+  const next=chapters.includes(view)?'study':view
+  if (!key||key===id) return act('tab-'+next)
+  reset(preset(key),key,next)
 })
+bindFinder(()=>({
+  english:en,views:[...viewList,...chapterList.slice(1)],examples:demoList,
+  go(key) {
+    if(chapters.includes(key)) chapter=key
+    act('tab-'+(chapters.includes(key)?'study':key))
+    $('#view').scrollIntoView({block:'start'})
+  }
+}))
 window.matchMedia('(max-width:760px)').addEventListener('change',()=>render(false))
 render()
 

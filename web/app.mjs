@@ -1,3 +1,4 @@
+import { bindFinder, findButton, labEnglish, rememberLanguage } from './finder.mjs'
 import { check, convert } from '../src/sar.mjs'
 import { tune, bound } from '../src/silicon.mjs'
 import { preset, presets, inspect, csv, readCsv } from '../src/project.mjs'
@@ -23,10 +24,20 @@ const $=sel=>document.querySelector(sel)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
 const tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
 const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static',recover:'probe',ambiguous:'probe'}
-let en=false, id=presets.includes(location.hash.slice(1))?location.hash.slice(1):'gradient'
 const chapters=['study','budget','retest','bias']
-let chapter=chapters.includes(location.hash.slice(1))?location.hash.slice(1):'study'
-let tab=chapter!=='study'?'study':tabs.includes(location.hash.slice(1))?location.hash.slice(1):intro[id]
+function readLabRoute() {
+  const [key,view,extra]=location.hash.slice(1).split('/')
+  if (extra!==undefined) return null
+  const known=value=>tabs.includes(value)||chapters.includes(value)
+  if (presets.includes(key)&&(view===undefined||known(view))) return {key,view:view??intro[key]}
+  if (view===undefined&&known(key)) return {key:null,view:key}
+  return null
+}
+const entry=readLabRoute()
+let en=labEnglish(), id=entry?.key??'gradient'
+const firstView=entry?.view??intro[id]
+let chapter=chapters.includes(firstView)?firstView:'study'
+let tab=chapters.includes(firstView)?'study':firstView
 let p=preset(id), d=inspect(p), cache={}, imports={}, cursor=511, input=510.3, bit=0, mode='banks', bin=173, zoom=false, focusCell=null
 const l=(zh,english)=>en?english:zh
 const num=(x,n=3)=>Number.isFinite(x)?(+x.toFixed(n)).toString():String(x)
@@ -43,13 +54,18 @@ const hint=text=>`<p class="note">${text}</p>`
 const legend=labels=>`<div class="legend">${labels.map((v,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${v}</span>`).join('')}</div>`
 const bar=(v,max,color)=>`<div class="bar"><div style="width:${100*v/max}%;background:${color}"></div></div>`
 const layouts=()=>[['packed',l('连续排列','Packed')],['mirror',l('中心镜像','Mirrored')],['woven',l('镜像交织','Interleaved')]]
-const labNames=()=>l(['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
+const bilingual=(keys,zh,us)=>keys.map((key,i)=>[key,zh[i],us[i]])
+const viewList=bilingual(tabs,['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
+const chapterList=bilingual(chapters,['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
+const demoList=bilingual(presets,
+  ['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声','两次补测确认通过','仍然无法判定'],
+  ['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise','Two extra readings','Unresolved after retest'])
+const labNames=()=>viewList.map(row=>l(row[1],row[2]))
 function controls() {
   const {bits,layout,sigma,slope,bow,offset,memory,seed,trim}=p.die
-  const names=l(['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声'],['Gradient & missing codes','Curved field','Interleaved pairs','Ideal quantizer','DAC settling','Empty bins','Spectral leakage','Jitter & noise'])
-  names.push(l('两次补测确认通过','Two extra readings'),l('仍然无法判定','Unresolved after retest'))
+  const names=demoList.map(row=>l(row[1],row[2]))
   $('header').innerHTML=`<div class="width"><div class="brand"><svg viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" rx="12" fill="#184fd8"/><path d="M8 33H15V24H23V16H32V10H38" stroke="white" fill="none" stroke-width="3.5"/><path d="M24 33H36" stroke="#65ebcf" stroke-width="4"/></svg><div><h1>BitForge</h1><small>016 / SAR ADC LAB</small></div></div>
-  <div class="actions">${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
+  <div class="actions">${findButton(en)}${btn('lang',en?'中文':'EN')}${btn('open',l('导入工程','Open JSON'))}${btn('save',l('导出工程 ↓','Save JSON ↓'),'primary')}</div></div>`
   $('aside').innerHTML=`<div class="row"><h3>${l('实验工程','Experiment')}</h3>${btn('fold',l('参数设置','Settings')) .replace('<button','<button id="fold"')}${btn('reset',l('重置','Reset'),'link')}</div>
   <div class="wide"><label><small>${l('载入示例','Load preset')}</small>${select('preset',id,[...(id===''?[['',l('自定义','Custom')]]:[]),...presets.map((v,i)=>[v,names[i]])])}</label></div>
   <div class="settings"><section><h3>${l('电荷再分配阵列','Charge array')}</h3>
@@ -293,7 +309,7 @@ function rcView() {
 }
 
 function studyView() {
-  const names=l(['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
+  const names=chapterList.map(row=>l(row[1],row[2]))
   const controls=`<div class="actions">${chapters.map((key,i)=>btn('chapter-'+key,names[i],chapter===key?'active':'')).join('')}</div>`
   return controls+({study:symmetryView,bias:biasView,budget:budgetView,retest:retestView})[chapter]()
 }
@@ -614,7 +630,16 @@ function drawLayouts() {
   }
 }
 
+function syncLabRoute() {
+  const viewKey=tab==='study'?chapter:tab
+  const route=id?'#'+id+(viewKey===intro[id]?'':'/'+viewKey):'#'+viewKey
+  if (location.hash!==route) history.replaceState(null,'',route)
+}
 function render(full=true) {
+  const viewKey=tab==='study'?chapter:tab
+  const selected=tab==='study'?chapterList.find(r=>r[0]===chapter):viewList.find(r=>r[0]===tab)
+  document.title=l(selected[1],selected[2])+' · BitForge'
+  syncLabRoute()
   const fold=$('#banks')?.open
   const active=document.activeElement
   const key=active?.dataset.field,action=active?.dataset.action
@@ -748,7 +773,7 @@ function act(key) {
     case 'save': return save('BitForge',p)
     case 'open': case 'codesImport': case 'pairsImport': case 'countsImport': return pickFile(key)
     case 'simulation': imports={}; cache={}; break
-    case 'lang': en=!en; return render()
+    case 'lang': en=!en; rememberLanguage(en); return render()
     case 'banks': case 'errors': mode=key; return render(false)
     case 'next': return edit('seed',(p.die.seed+1)>>>0)
     case 'nextBit': bit=(bit+1)%d.adc.bits; probeIndex=null; break
@@ -892,10 +917,21 @@ document.addEventListener('click',event=>{
   } catch(e) { alertError(e) }
 })
 window.addEventListener('hashchange',()=>{
-  const key=location.hash.slice(1)
-  if (chapters.includes(key)) { chapter=key; return act('tab-study') }
-  if (presets.includes(key)) reset(preset(key),key,intro[key])
-  if (tabs.includes(key)) act('tab-'+key)
+  const route=readLabRoute()
+  if (!route) return syncLabRoute()
+  const {key,view}=route
+  chapter=chapters.includes(view)?view:'study'
+  const next=chapters.includes(view)?'study':view
+  if (!key||key===id) return act('tab-'+next)
+  reset(preset(key),key,next)
 })
+bindFinder(()=>({
+  english:en,views:[...viewList,...chapterList.slice(1)],examples:demoList,
+  go(key) {
+    if(chapters.includes(key)) chapter=key
+    act('tab-'+(chapters.includes(key)?'study':key))
+    $('#view').scrollIntoView({block:'start'})
+  }
+}))
 window.matchMedia('(max-width:760px)').addEventListener('change',()=>render(false))
 render()
