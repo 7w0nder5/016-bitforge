@@ -31,7 +31,7 @@ add('src/','''aperture aperture-study bench bias campaign carry density experime
     lab layout-data pico placement probe project rc refine rom sar silicon spectrum study trace''','.mjs')
 add('tools/','aperture build campaign examples fixed layout-data layout-search study trace vectors','.mjs')
 add('tools/','pico.py package.py')
-add('tests/','advanced aperture bench density fixed rc spectrum system','.test.mjs')
+add('tests/','advanced aperture bench density fixed rc spectrum static-vs-dynamic system','.test.mjs')
 add('validation/','browser cosim fixed formal intervals rc reference superposition','.json')
 add('validation/','browser cosim fixed formal intervals public rc reference superposition','.py')
 add('validation/','audit check endurance layout-study probe-study record refine-study stress settling','.mjs')
