@@ -6,6 +6,10 @@
 
 [![Charge array and successive approximation](docs/english.png)](https://7w0nder5.github.io/016-bitforge/?lang=en)
 
+**[iCEBreaker correction core](fpga/README.md)** · Every one of the 1,024 input codes agrees at the UART pin in RTL and synthesized functional simulation. The revised adder raises the routed estimate from 9.21 to 17.99 MHz at a 12 MHz target. Bitstream built, physical board untested.
+
+**[Published measurements](docs/measurement-evidence.md)** · On 4,092 held-out Pico DNL points, RMS error is 0.36371 LSB with an ideal zero baseline, 0.24690 with just the strongest training carry class and 0.04332 with all estimable classes. Run `node --test tests/carry-ablation.test.mjs`. The [ISSCC SAR comparison](validation/adc-survey.json) concerns a separate published 12-bit device.
+
 **[Reproduce the simulation](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
 
 Compare unseen sine-wave codes with zero-width intervals in the static transfer curve. The check also reports ENOB before and after calibration.

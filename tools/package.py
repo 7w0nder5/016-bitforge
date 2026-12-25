@@ -42,7 +42,23 @@ add('validation/metrology/','progress.jsonl report.json')
 for name in ['layout','refine','stress']:
     add('validation/'+name+'/','progress.jsonl report.json run.json')
 add('validation/layout/','search.jsonl plans.json')
-for folder in ['src','tools','tests','web','examples','rtl','docs','validation']:
+add('','''docs/measurement-evidence.md
+fpga/README.md
+fpga/bench.py
+fpga/board.sv
+fpga/board_tb.sv
+fpga/experiment.sv
+fpga/generate.mjs
+fpga/icebreaker.pcf
+fpga/implementation.json
+fpga/test_bench.py
+src/evidence.mjs
+tests/carry-ablation.test.mjs
+tests/evidence.test.mjs
+tools/adc-survey.py
+tools/compare-evidence.mjs
+validation/adc-survey.json''')
+for folder in ['fpga','src','tools','tests','web','examples','rtl','docs','validation']:
     for f in (root/folder).rglob('*'):
         if f.is_file() and f.suffix in {'.mjs','.v','.sv','.py','.css','.md','.csv','.html','.json','.jsonl'}:
             if f.relative_to(root).as_posix() not in files: raise ValueError('Unlisted file: '+str(f))

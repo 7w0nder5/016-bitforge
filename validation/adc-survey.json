@@ -1,0 +1,42 @@
+{
+  "format": "bitforge.public-spec-comparison.v1",
+  "source": {
+    "title": "Boris Murmann ADC Performance Survey 1997-2026",
+    "workbookUrl": "https://github.com/bmurmann/ADC-survey/raw/refs/heads/main/xls/ADCsurvey_latest.xlsx",
+    "workbookSha256": "e0a9ed06a7566110957c7ad8a845d3fd29300ccafc26fb004ac62b5c6a2a3bdf",
+    "license": "BSD-3-Clause",
+    "licenseUrl": "https://raw.githubusercontent.com/bmurmann/ADC-survey/main/LICENSE",
+    "licenseSha256": "035620273bda64daf762d1f524f8d69e517877fcb986ee4f308b2c5f3b8bb83c",
+    "accessed": "2026-12-25",
+    "sheet": "ISSCC",
+    "row": {
+      "YEAR": 2010,
+      "ID": 21.2
+    },
+    "doi": "10.1109/ISSCC.2010.5433830"
+  },
+  "publishedMeasurement": {
+    "architecture": "SAR",
+    "nominalBitsFromExactTitle": 12,
+    "title": "A 12b 22.5/45MS/s 3.0mW 0.059mm² CMOS SAR ADC Achieving Over 90dB SFDR",
+    "peakSndrDbFromAbstract": 71.1,
+    "surveyHighFrequencyInputHz": 22500000,
+    "surveyHighFrequencySndrDb": 67.09,
+    "surveySampleRateHz": 45000000
+  },
+  "idealQuantizerReference": {
+    "formula": "6.02 * nominalBits + 1.76",
+    "fullScaleSineSnrDb": 74.0
+  },
+  "comparison": {
+    "peakSndrShortfallDb": 2.9,
+    "enobFromPeakSndr": 11.518272425249,
+    "nominalMinusEnobBits": 0.481727574751
+  },
+  "limits": [
+    "This is a published specification versus an ideal quantizer reference, not a BitForge board measurement.",
+    "The ideal reference is SNR; the published value is SNDR and therefore also includes distortion.",
+    "The abstract does not state the input frequency for the 71.1 dB peak; do not assign the 22.5 MHz high-frequency field to that peak.",
+    "The survey warns that author-reported metrics and included circuit power differ between publications."
+  ]
+}

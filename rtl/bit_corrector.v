@@ -33,6 +33,7 @@ module bit_corrector_core #(
   localparam signed [ACC_WIDTH-1:0] MAX_VALUE=(1<<OUTPUT_WIDTH)-1;
   reg signed [ACC_WIDTH-1:0] accumulator;
   reg signed [ACC_WIDTH-1:0] rounded;
+  reg signed [ACC_WIDTH-1:0] weight;
   integer i;
 
   function signed [COEFF_WIDTH-1:0] coefficient;
@@ -64,8 +65,10 @@ module bit_corrector_core #(
     accumulator=(accumulator<<<COEFF_FRAC)+(1<<(COEFF_FRAC-1));
     accumulator=accumulator+coefficient(0);
     for (i=0;i<BITS;i=i+1) begin
-      if (code[BITS-1-i]) accumulator=accumulator+coefficient(i+1);
-      else accumulator=accumulator-coefficient(i+1);
+      // Widen before negating so the most negative coefficient also fits.
+      // Selecting a constant signed term exposes one reduction tree to synthesis.
+      weight=coefficient(i+1);
+      accumulator=accumulator+(code[BITS-1-i] ? weight : -weight);
     end
     if (SHIFT>0) rounded=(accumulator+(1<<(SHIFT-1)))>>>SHIFT;
     else rounded=accumulator;

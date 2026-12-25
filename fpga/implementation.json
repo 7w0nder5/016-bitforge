@@ -1,0 +1,49 @@
+{
+  "target": "iCEBreaker v1.0e / iCE40UP5K-SG48",
+  "physicalBoardTested": false,
+  "clockMHz": 12,
+  "seed": 1,
+  "tools": {
+    "iverilog": "12.0",
+    "yosys": "0.33",
+    "nextpnr": "YoWASP nextpnr-ice40 0.11.1.0.post826",
+    "icepack": "YoWASP icepack"
+  },
+  "estimatedClockMHz": 17.986259,
+  "utilization": {
+    "ICESTORM_LC": {
+      "available": 5280,
+      "used": 506
+    },
+    "ICESTORM_RAM": {
+      "available": 30,
+      "used": 8
+    },
+    "SB_GB": {
+      "available": 8,
+      "used": 3
+    },
+    "SB_IO": {
+      "available": 39,
+      "used": 2
+    }
+  },
+  "uartHeader": "BF16v001",
+  "records": 1024,
+  "bytesPerRecord": 4,
+  "softwareFrameSha256": "1f19f3ff2f185a3d7112f89a14dff3b6730c773b472606be6c84828d49ecc48b",
+  "rtlUartMismatches": 0,
+  "netlistUartMismatches": 0,
+  "bitstreamBytes": 104090,
+  "bitstreamSha256": "d5222030e48c9ae754c9121608303dec80686f18d60af11b9e19ab261b2d8a3e",
+  "sources": {
+    "fpga/bench.py": "407bf1f81166c604eedac218fc33a96f0af33777fa3d0f0ccfd3fb01983e9232",
+    "fpga/board.sv": "48467809bdf0882c9b6b6fe85005eba7864ffdf13c634f8a5abda91dd6ea0fbb",
+    "fpga/board_tb.sv": "186e66855e351594d37c088bcd8558a0a4ebe1f4c48ae77aaa3b1b70e8b35253",
+    "fpga/experiment.sv": "ebe38cff9c261ef1448b4512232d7158ea1a9f1bb0b6545633c75fce4cc80838",
+    "fpga/generate.mjs": "7084d4a0739ebd13b8a7dbd24778eae13ea5c49b00820651954be4d789637bc5",
+    "fpga/icebreaker.pcf": "2af5a3505b56623c767eacc7db8c33317f40cbfca47e592a55863ae5d9659a94",
+    "fpga/test_bench.py": "696c03d74c55d9967f4a3fc6826a53a5f6d3e052d03f8b5c023bf82ec18642e3",
+    "rtl/bit_corrector.v": "8d5deb2cee8c54cec01974c6c8d80310637d02516816ef0926cfbdc0178736b2"
+  }
+}

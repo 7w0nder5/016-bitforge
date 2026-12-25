@@ -8,6 +8,10 @@
 
 [![点击版图单元，跟踪 10 次试探和判决](docs/array.png)](https://7w0nder5.github.io/016-bitforge/#gradient)
 
+**[iCEBreaker 数字校正器](fpga/README.md)** · 穷举 1,024 个输入码，RTL 和综合后网表的串口输出均与软件逐码一致。优化权重加法后，12 MHz 目标下布线估计由 9.21 升至 17.99 MHz。已生成位流，尚未上板。
+
+**[公开测量对照](docs/measurement-evidence.md)** · [Pico 码宽实验](tests/carry-ablation.test.mjs)每次只用训练区段选取进位组。同样 4,092 个留出点，理想零 DNL、只预测最强进位组、预测所有可估计组的 RMS 残差依次为 0.36371、0.24690、0.04332 LSB。用 `node --test tests/carry-ablation.test.mjs` 复算。另附 [ISSCC 12 位 SAR 规格对照](validation/adc-survey.json)，与这里的 10 位仿真分开。
+
 **[复算仿真](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
 
 同一段正弦采样里，哪些码只是没出现，哪些码的输入区间宽度确实为零？把采样计数、静态转移曲线和校准前后的 ENOB 放在一起核对。

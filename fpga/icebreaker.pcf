@@ -1,0 +1,3 @@
+# iCEBreaker v1.0e, iCE40UP5K-SG48, 12 MHz and FTDI UART TX
+set_io CLK 35
+set_io TX 9
