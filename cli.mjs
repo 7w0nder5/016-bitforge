@@ -5,6 +5,7 @@ import { inspect, readCsv, csv } from './src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from './src/lab.mjs'
 import { study } from './src/study.mjs'
 import { encodeRom } from './src/rom.mjs'
+import { carryAttribution, carryBudget } from './src/carry-budget.mjs'
 import { carryGroups, carryReport } from './src/carry.mjs'
 import { pico } from './src/pico.mjs'
 import { circuit, rcDefaults } from './src/rc.mjs'
@@ -39,6 +40,8 @@ const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   sweep [axis]  jitterRms, comparatorNoiseRms or requestedFrequency
   carry [CSV]   carry groups from exact DNL or measured counts
   pico          published Pico carry-group replay (no project argument)
+  pico-budget   fixed-point prediction with a limited table (no project argument)
+  pico-ablation cross-validated carry-class attribution (no project argument)
   bias          fixed reference bias and declared bounds (no project argument)
   bias-csv      export the biased capture (no project argument)
   study         built-in matched study (no project argument)`
@@ -49,6 +52,10 @@ function run(args) {
   if (!cmd || cmd==='--help') return usage+'\n'
   if (cmd==='study' && args.length===1) return study
   if (cmd==='pico' && args.length===1) return carryReport(pico)
+  if (cmd==='pico-budget' && args.length===1) {
+    return [4,8,12].flatMap(bits=>[0,1,2,4,8,12].map(slots=>carryBudget(pico,slots,bits)))
+  }
+  if (cmd==='pico-ablation' && args.length===1) return carryAttribution(pico)
   if (['bias','bias-csv'].includes(cmd) && args.length===1) {
     const capture=biasCapture()
     const {log,...settings}=capture

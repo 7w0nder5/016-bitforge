@@ -8,7 +8,9 @@
 
 **[iCEBreaker correction core](fpga/README.md)** · Every one of the 1,024 input codes agrees at the UART pin in RTL and synthesized functional simulation. The revised adder raises the routed estimate from 9.21 to 17.99 MHz at a 12 MHz target. Bitstream built, physical board untested.
 
-**[Published measurements](docs/measurement-evidence.md)** · On 4,092 held-out Pico DNL points, RMS error is 0.36371 LSB with an ideal zero baseline, 0.24690 with just the strongest training carry class and 0.04332 with all estimable classes. Run `node --test tests/carry-ablation.test.mjs`. The [ISSCC SAR comparison](validation/adc-survey.json) concerns a separate published 12-bit device.
+**[Which codes matter?](docs/carry.md)** · Four B9 points account for 54.69% of the held-out reduction in squared error on published Pico data. Removing those points still leaves a drop from 0.24629 to 0.03893 LSB RMS on the remaining codes. Run `node cli.mjs pico-ablation`. See [measurement sources](docs/measurement-evidence.md).
+
+**[Fixed-point predictor](rtl/carry_predictor.sv)** · Fit and select entries on training quarters alone. With eight fractional bits, 2, 8 and 12 slots give 0.16576, 0.05155 and 0.04333 LSB RMS error on 4,092 held-out codes. Use `node cli.mjs pico-budget` for the trade-off and `python -B validation/carry_budget.py` for exhaustive RTL comparison. The 12-bit DNL predictor is separate from the 10-bit ADC correction demo.
 
 **[Reproduce the simulation](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
 

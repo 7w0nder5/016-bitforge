@@ -10,7 +10,9 @@
 
 **[iCEBreaker 数字校正器](fpga/README.md)** · 穷举 1,024 个输入码，RTL 和综合后网表的串口输出均与软件逐码一致。优化权重加法后，12 MHz 目标下布线估计由 9.21 升至 17.99 MHz。已生成位流，尚未上板。
 
-**[公开测量对照](docs/measurement-evidence.md)** · [Pico 码宽实验](tests/carry-ablation.test.mjs)每次只用训练区段选取进位组。同样 4,092 个留出点，理想零 DNL、只预测最强进位组、预测所有可估计组的 RMS 残差依次为 0.36371、0.24690、0.04332 LSB。用 `node --test tests/carry-ablation.test.mjs` 复算。另附 [ISSCC 12 位 SAR 规格对照](validation/adc-survey.json)，与这里的 10 位仿真分开。
+**[哪些码决定了预测误差](docs/carry.md)** · 公开 Pico 数据的 4,092 个留出点中，B9 仅 4 点，却贡献 54.69% 的平方误差降幅。把它们排除后，其他进位组仍把 RMS 从 0.24629 降到 0.03893 LSB。运行 `node cli.mjs pico-ablation` 或查看[测量依据](docs/measurement-evidence.md)。
+
+**[给定表长与位宽](rtl/carry_predictor.sv)** · 每折只用训练区段选择系数。固定 8 位小数，2 槽、8 槽和 12 槽的预测残差分别为 0.16576、0.05155、0.04333 LSB。用 `node cli.mjs pico-budget` 对照，再运行 `python -B validation/carry_budget.py` 逐码检查 RTL。这是独立的 12 位 DNL 预测器，10 位校正器的 ENOB 另用正弦仿真评估。
 
 **[复算仿真](tests/static-vs-dynamic.test.mjs)** · `node --test tests/static-vs-dynamic.test.mjs`
 
