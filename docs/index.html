@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-7xsaZ9e/O6OgXdo7emtV5werik83ukmQYjLPtc06low='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-ROn2hqU8+Xdc/Y5Rd/S+5twU0jsdd00jaXecwbPjQwU='; base-uri 'none'; form-action 'none'">
 <title>BitForge · 016 | SAR ADC Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23102d46%22/%3E%3Cpath%20d%3D%22M5%2024H11V18H17V12H23V6H27%22%20fill%3D%22none%22%20stroke%3D%22%2365ddca%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
@@ -972,9 +972,11 @@ function stimulusModel(stimulus, size) {
     finite(low,'lower input limit')
     finite(high,'upper input limit')
     check(low<=0 && high>=size && Number.isFinite(high-low), 'Uniform stimulus must span the full converter range')
-    const cdf=x=>Math.max(0,Math.min(1,(x-low)/(high-low)))
+    // Integrate the clipped physical interval before dividing. Subtracting
+    // two CDF values can erase narrow bins on a very wide ramp.
+    const mass=(left,right)=>Math.max(0,Math.min(high,right)-Math.max(low,left))/(high-low)
     const inverse=p=>low+(high-low)*p
-    return {kind:'uniform',low,high,cdf,inverse}
+    return {kind:'uniform',low,high,mass,inverse}
   }
   if (stimulus.kind === 'sine') {
     const {center,amplitude}=stimulus
@@ -983,7 +985,8 @@ function stimulusModel(stimulus, size) {
     check(amplitude>0 && center-amplitude<0 && center+amplitude>size, 'Sine stimulus must overdrive both rails')
     const cdf=x=>.5+Math.asin(Math.max(-1,Math.min(1,(x-center)/amplitude)))/Math.PI
     const inverse=p=>center-amplitude*Math.cos(Math.PI*p)
-    return {kind:'sine',center,amplitude,cdf,inverse}
+    const mass=(left,right)=>Math.max(0,cdf(right)-cdf(left))
+    return {kind:'sine',center,amplitude,mass,inverse}
   }
   throw new RangeError('Stimulus kind must be uniform or sine')
 }
@@ -998,10 +1001,10 @@ function expectedHistogram(adc, stimulus, samples) {
 function integrate(adc,stimulus,samples,edges) {
   const model=stimulusModel(stimulus,adc.size)
   const expected=new Float64Array(adc.size)
-  let below=0
+  let below=-Infinity
   for (let code=0;code<adc.size;code++) {
-    const above=code===adc.size-1 ? 1 : model.cdf(edges[code+1]+adc.offset)
-    expected[code]=samples*Math.max(0,above-below)
+    const above=code===adc.size-1 ? Infinity : edges[code+1]+adc.offset
+    expected[code]=samples*model.mass(below,above)
     below=above
   }
   return expected
@@ -1020,10 +1023,7 @@ function analyzeHistogram(counts, stimulus, confidence = .95) {
   edges[size]=size
   let cumulative=0
   for (let code=0;code<size;code++) {
-    const lower=code===0 ? 0 : code
-    const upper=code===size-1 ? size : code+1
-    const p=(code===size-1 ? 1 : model.cdf(upper))-(code===0 ? 0 : model.cdf(lower))
-    probabilities[code]=Math.max(0,p)
+    probabilities[code]=model.mass(code===0?-Infinity:code,code===size-1?Infinity:code+1)
     leastProbable=Math.min(leastProbable,probabilities[code])
     expected[code]=samples*probabilities[code]
     expectedZeroProbability[code]=Math.exp(samples*Math.log1p(-Math.min(probabilities[code],1)))
@@ -1038,7 +1038,13 @@ function analyzeHistogram(counts, stimulus, confidence = .95) {
   const shape=characterize(edges)
   const zeroHitUpperProbability=-Math.expm1(Math.log1p(-confidence)/samples)
   // Union bound over all codes. It does not assume independent bin counts.
-  const draws=Math.ceil(Math.log(perCodeRisk)/Math.log1p(-leastProbable))
+  const logMiss=Math.log1p(-leastProbable)
+  let draws=Math.ceil(Math.log(perCodeRisk)/logMiss)
+  // Align the integer boundary with the same rounded tail used above.
+  if(Number.isSafeInteger(draws)){
+    if(Math.exp(draws*logMiss)>perCodeRisk) draws++
+    else if(draws>1 && Math.exp((draws-1)*logMiss)<=perCodeRisk) draws--
+  }
   const coverageSamples=Number.isSafeInteger(draws) && draws>0 ? draws : null
   return {kind:model.kind,size,samples,confidence,counts:copy,expected,probabilities,
     familyZeroHits,perCodeRisk,coverageSamples,

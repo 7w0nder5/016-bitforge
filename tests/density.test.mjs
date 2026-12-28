@@ -50,6 +50,21 @@ test('one empty bin among eight needs stronger evidence than a preselected bin',
   assert.equal(analyzeHistogram(long.counts,{kind:'uniform',low:-1e30,high:1e30}).coverageSamples,null)
 })
 
+test('equal-width bins agree at the decision boundary even on wide ramps',()=>{
+  const h=analyzeHistogram([10151959,0,0,0,0,0,0,0],{kind:'uniform',low:-1000159,high:1000159})
+  assert.equal(h.coverageSamples,10151959)
+  assert.deepEqual(h.familyZeroHits,[1,2,3,4,5,6,7])
+  for(let i=1;i<=6;i++)assert.equal(h.probabilities[i],1/2000318)
+  const wide={kind:'uniform',low:-1e16,high:1e16}
+  const predicted=expectedHistogram(compile(ideal(3)),wide,1e6)
+  assert.deepEqual(predicted,analyzeHistogram([1e6,0,0,0,0,0,0,0],wide).expected)
+  for(let i=1;i<=6;i++)assert.equal(predicted[i],1e6*(1/2e16))
+  const at=n=>analyzeHistogram([n,0,0,0,0,0,0,0],{kind:'uniform',low:0,high:8},.9664710339628035)
+  assert.equal(at(41).coverageSamples,42)
+  assert.equal(at(41).familyZeroHits.length,0)
+  assert.equal(at(42).familyZeroHits.length,7)
+})
+
 test('indexed conversion matches every bit trial, including collapsed bins and overdrive',()=>{
   for(const bits of [3,10,14]) for(const offset of [-2.25,0,1.5]){
     const design=ideal(bits)
