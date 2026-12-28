@@ -107,7 +107,8 @@ function run(args) {
     case 'density': {
       const h=histogram(p,adc,arg?parse('code,count').values:null)
       const {kind,samples,peakDnl,peakInl,zeroHits,zeroHitUpperProbability}=h
-      return {kind,stimulus:h.stimulus,samples,peakDnl,peakInl,zeroHits,zeroHitUpperProbability}
+      return {kind,stimulus:h.stimulus,samples,peakDnl,peakInl,zeroHits,zeroHitUpperProbability,
+        confidence:h.confidence,perCodeRisk:h.perCodeRisk,familyZeroHits:h.familyZeroHits,coverageSamples:h.coverageSamples}
     }
     case 'calibrate':
     case 'pairs-csv': {

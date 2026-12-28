@@ -17,9 +17,31 @@ function noiseSource(random, sigma) {
   return sigma === 0 ? null : () => sigma * random.normal()
 }
 
-function countCode(adc, input, counts, noise) {
-  const code = convert(adc,input,null,noise)
-  counts[code]++
+// Index the *translated* internal transitions by integer input LSB. A bin
+// can cover many coincident thresholds, so use upper_bound, not rounding.
+// Retain the bit trials when each comparison draws fresh noise.
+function sampler(adc, noise, samples, edges) {
+  const {size,offset}=adc
+  if(noise || samples<4*size) return x=>convert(adc,x,null,noise)
+  edges ??= transfer({...adc,offset:0}).edges
+  const origin=Math.floor(offset)
+  const first=new Uint16Array(size+2)
+  for(let bin=0,k=0;bin<first.length;bin++){
+    while(k+1<size && edges[k+1]+offset<=origin+bin) k++
+    first[bin]=k
+  }
+  return x=>{
+    const bin=Math.floor(x)-origin
+    if(bin<0) return 0
+    if(bin>size) return size-1
+    let lo=first[bin],hi=first[bin+1]
+    while(lo<hi){
+      const mid=(lo+hi+1)>>>1
+      if(edges[mid]+offset<=x) lo=mid
+      else hi=mid-1
+    }
+    return lo
+  }
 }
 
 export function simulateUniform(adc, options = {}) {
@@ -38,10 +60,12 @@ export function simulateUniform(adc, options = {}) {
   check(noiseSigma >= 0 && noiseSigma <= adc.size, 'Noise sigma outside limits')
   const random = rng(seed), counts = new Float64Array(adc.size)
   const noise = noiseSource(random,noiseSigma)
-  for (let i=0;i<samples;i++) countCode(adc,low+(high-low)*random.uniform(),counts,noise)
+  const {edges}=transfer({...adc,offset:0})
+  const sample=sampler(adc,noise,samples,edges)
+  for (let i=0;i<samples;i++) counts[sample(low+(high-low)*random.uniform())]++
   const stimulus={kind:'uniform',low,high}
   return {...stimulus,counts,samples,seed,noiseSigma,
-    sampling:'independent-random',transferExpected:expectedHistogram(adc,stimulus,samples)}
+    sampling:'independent-random',transferExpected:integrate(adc,stimulus,samples,edges)}
 }
 
 export function simulateSine(adc, options = {}) {
@@ -61,13 +85,15 @@ export function simulateSine(adc, options = {}) {
   check(noiseSigma >= 0 && noiseSigma <= adc.size, 'Noise sigma outside limits')
   const random = rng(seed), counts = new Float64Array(adc.size)
   const noise = noiseSource(random,noiseSigma)
+  const {edges}=transfer({...adc,offset:0})
+  const sample=sampler(adc,noise,samples,edges)
   for (let i=0;i<samples;i++) {
     const input=center+amplitude*Math.sin(2*Math.PI*random.uniform())
-    countCode(adc,input,counts,noise)
+    counts[sample(input)]++
   }
   const stimulus={kind:'sine',center,amplitude}
   return {...stimulus,counts,samples,noiseSigma,seed,
-    sampling:'independent-random-phase',transferExpected:expectedHistogram(adc,stimulus,samples)}
+    sampling:'independent-random-phase',transferExpected:integrate(adc,stimulus,samples,edges)}
 }
 
 function checkedCounts(counts) {
@@ -112,12 +138,17 @@ export function expectedHistogram(adc, stimulus, samples) {
   integer(samples,1,100000000,'sample count')
   // Before offset, every trial lies inside the nominal rails. Translate
   // these edges before integration so overdrive can exercise shifted codes.
-  const model=stimulusModel(stimulus,adc.size), shape=transfer({...adc,offset:0})
+  return integrate(adc,stimulus,samples,transfer({...adc,offset:0}).edges)
+}
+
+function integrate(adc,stimulus,samples,edges) {
+  const model=stimulusModel(stimulus,adc.size)
   const expected=new Float64Array(adc.size)
+  let below=0
   for (let code=0;code<adc.size;code++) {
-    const below=code===0 ? 0 : model.cdf(shape.edges[code]+adc.offset)
-    const above=code===adc.size-1 ? 1 : model.cdf(shape.edges[code+1]+adc.offset)
+    const above=code===adc.size-1 ? 1 : model.cdf(edges[code+1]+adc.offset)
     expected[code]=samples*Math.max(0,above-below)
+    below=above
   }
   return expected
 }
@@ -130,6 +161,8 @@ export function analyzeHistogram(counts, stimulus, confidence = .95) {
   const edges=new Float64Array(size+1), probabilities=new Float64Array(size)
   const expected=new Float64Array(size), expectedZeroProbability=new Float64Array(size)
   const zeroHits=[], statisticallyUnexpectedZeroHits=[]
+  const familyZeroHits=[],perCodeRisk=(1-confidence)/size
+  let leastProbable=1
   edges[size]=size
   let cumulative=0
   for (let code=0;code<size;code++) {
@@ -137,6 +170,7 @@ export function analyzeHistogram(counts, stimulus, confidence = .95) {
     const upper=code===size-1 ? size : code+1
     const p=(code===size-1 ? 1 : model.cdf(upper))-(code===0 ? 0 : model.cdf(lower))
     probabilities[code]=Math.max(0,p)
+    leastProbable=Math.min(leastProbable,probabilities[code])
     expected[code]=samples*probabilities[code]
     expectedZeroProbability[code]=Math.exp(samples*Math.log1p(-Math.min(probabilities[code],1)))
     cumulative+=copy[code]
@@ -144,11 +178,16 @@ export function analyzeHistogram(counts, stimulus, confidence = .95) {
     if (copy[code]===0) {
       zeroHits.push(code)
       if (expectedZeroProbability[code] < 1-confidence) statisticallyUnexpectedZeroHits.push(code)
+      if (expectedZeroProbability[code] <= perCodeRisk) familyZeroHits.push(code)
     }
   }
   const shape=characterize(edges)
   const zeroHitUpperProbability=-Math.expm1(Math.log1p(-confidence)/samples)
+  // Union bound over all codes. It does not assume independent bin counts.
+  const draws=Math.ceil(Math.log(perCodeRisk)/Math.log1p(-leastProbable))
+  const coverageSamples=Number.isSafeInteger(draws) && draws>0 ? draws : null
   return {kind:model.kind,size,samples,confidence,counts:copy,expected,probabilities,
+    familyZeroHits,perCodeRisk,coverageSamples,
     expectedZeroProbability,edges:shape.edges,centers:shape.centers,dnl:shape.dnl,inl:shape.inl,
     zeroHits,statisticallyUnexpectedZeroHits,zeroHitUpperProbability,
     peakDnl:shape.peakDnl,peakInl:shape.peakInl}
@@ -197,10 +236,11 @@ export function validateLut(adc, lut, options = {}) {
   check(0<=low && low<high && high<=adc.size, 'Holdout range must lie inside the converter range')
   check(noiseSigma>=0 && noiseSigma<=adc.size, 'Noise sigma outside limits')
   const random=rng(seed), noise=noiseSource(random,noiseSigma)
+  const sample=sampler(adc,noise,samples)
   let raw=0, corrected=0
   for (let i=0;i<samples;i++) {
     const reference=low+(high-low)*random.uniform()
-    const code=convert(adc,reference,null,noise)
+    const code=sample(reference)
     finite(lut[code],'LUT center')
     raw+=(code+.5-reference)**2
     corrected+=(lut[code]-reference)**2

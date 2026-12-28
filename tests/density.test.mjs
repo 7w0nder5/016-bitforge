@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ideal, compile } from '../src/sar.mjs'
+import { ideal, compile, convert, rng } from '../src/sar.mjs'
 import { simulateUniform, simulateSine, expectedHistogram, analyzeHistogram, buildLut, evaluateLut, validateLut } from '../src/density.mjs'
 
 test('uniform density recovers an ideal transfer within sampling error', () => {
@@ -34,6 +34,48 @@ test('zero hit is distinguished from a proven structural missing code', () => {
   assert.deepEqual(result.statisticallyUnexpectedZeroHits,[1])
   assert.ok(result.zeroHitUpperProbability>.03 && result.zeroHitUpperProbability<.04)
   assert.equal(Object.hasOwn(result,'missing'),false)
+})
+
+test('one empty bin among eight needs stronger evidence than a preselected bin',()=>{
+  const uniform={kind:'uniform',low:0,high:8}
+  const h=analyzeHistogram([4,0,4,4,4,4,4,4],uniform)
+  assert.deepEqual(h.statisticallyUnexpectedZeroHits,[1])
+  assert.deepEqual(h.familyZeroHits,[])
+  assert.equal(h.coverageSamples,39)
+  assert.ok(8*(7/8)**38>.05 && 8*(7/8)**39<=.05)
+  const long=analyzeHistogram([15,0,4,4,4,4,4,4],uniform)
+  assert.deepEqual(long.familyZeroHits,[1])
+  const sine=analyzeHistogram(long.counts,{kind:'sine',center:4,amplitude:5})
+  assert.ok(sine.coverageSamples>h.coverageSamples)
+  assert.equal(analyzeHistogram(long.counts,{kind:'uniform',low:-1e30,high:1e30}).coverageSamples,null)
+})
+
+test('indexed conversion matches every bit trial, including collapsed bins and overdrive',()=>{
+  for(const bits of [3,10,14]) for(const offset of [-2.25,0,1.5]){
+    const design=ideal(bits)
+    design.caps[0]*=1.6
+    const adc=compile({...design,offset,memory:.23})
+    const samples=4*adc.size+29,seed=123+bits,center=adc.size/2,amplitude=center+4
+    for(const sine of [false,true]){
+      const run=sine?simulateSine(adc,{samples,seed,center,amplitude}):
+        simulateUniform(adc,{samples,seed,low:-4,high:adc.size+4})
+      const random=rng(seed),expected=new Float64Array(adc.size)
+      for(let i=0;i<samples;i++){
+        const u=random.uniform()
+        const x=sine?center+amplitude*Math.sin(2*Math.PI*u):-4+(adc.size+8)*u
+        expected[convert(adc,x)]++
+      }
+      assert.deepEqual(run.counts,expected)
+    }
+  }
+})
+
+test('independent comparator noise still consumes one draw per bit',()=>{
+  const adc=compile(ideal(6)),seed=611,samples=2048,noiseSigma=.25
+  const run=simulateUniform(adc,{samples,seed,noiseSigma})
+  const random=rng(seed),counts=new Float64Array(64)
+  for(let i=0;i<samples;i++) counts[convert(adc,64*random.uniform(),null,()=>noiseSigma*random.normal())]++
+  assert.deepEqual(run.counts,counts)
 })
 
 test('transfer expectation integrates the actual distorted code boundaries', () => {

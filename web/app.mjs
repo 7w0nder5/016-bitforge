@@ -167,6 +167,7 @@ function densityView() {
   const chart=[h.counts,h.expected], keys=[l('采集计数','Counts'),l('理想期望','Ideal mean')]
   if (h.theory) { chart.push(h.theory); keys.push(l('模型期望','Model mean')) }
   const first=h.zeroHits.slice(0,20)
+  const budget=h.coverageSamples===null?'—':grouped(h.coverageSamples)
   return panel(l('码密度测试','Code density'),`<div class="controls"><label>${l('激励','Source')}${select('kind',p.test.kind,[['uniform',l('均匀随机','Uniform')],['sine',l('随机相位正弦','Sine')]])}</label>
     ${field('samples',l('模拟样本数','Simulated N'),p.test.samples,1)}${field('testSeed',l('采样种子','Test seed'),p.test.seed,1)}</div>`+
     (p.test.kind==='sine'? `<div class="controls">${field('spanPct',l('峰峰值 / %FS','Peak to peak / %FS'),p.test.spanPct,.1)}${field('centerPct',l('中心 / %FS','Center / %FS'),p.test.centerPct,.1)}</div>`:'')+
@@ -177,6 +178,8 @@ function densityView() {
     panel(l('观测与期望','Observed vs expected'),cursorBar()+legend(keys)+graph(chart,{...span(),title:'Counts'})+
     cells([[l('计数 / 理想期望','Count / ideal'),h.counts[k]+' / '+num(h.expected[k],2)],[l('估计码宽 / LSB','Width / LSB'),num(h.dnl[k]+1)]])+
     note(l(`零命中不证明缺码。对预先指定的一个码，若独立采样中零命中，命中概率的单侧 95% 上限为 ${num(100*h.zeroHitUpperProbability,7)}%。`,`An empty bin does not establish a missing code. For one preselected code with zero hits in independent draws, the 95% upper probability bound is ${num(100*h.zeroHitUpperProbability,7)}%.`))+
+    note(l(`同时筛查 ${grouped(h.size)} 个码，按 Bonferroni 校正后有 ${h.familyZeroHits.length} 个空码值得复查。理想 ADC 在当前激励下独立采样 ${budget} 次，可将出现任一空码的概率上界压至 5%。`,
+      `Screening all ${grouped(h.size)} codes flags ${h.familyZeroHits.length} empty bins after Bonferroni correction. For an ideal ADC with this source, ${budget} independent draws bound the risk of any empty bin at 5%.`))+
     `<div class="actions">${first.map(i=>btn('code-'+i,i)).join('')}${first.length<h.zeroHits.length?'…':''}</div>`,
     btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
 }
