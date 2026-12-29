@@ -164,6 +164,19 @@ with sync_playwright() as pw:
     click('lang')
     assert 'Mean reachable bins missed' in pg.inner_text('#view')
     click('lang')
+    # Both slopes hit exactly 768 LSB on the 12-point grid.
+    click('tab-density')
+    choose('kind','sine')
+    for key,value in [('spanPct','300'),('centerPct','0')]:
+        field(key).fill(value)
+        field(key).press('Enter')
+    click('tab-phases')
+    for key,value in [('phaseC','1'),('phaseN','12')]:
+        field(key).fill(value)
+        field(key).press('Enter')
+    clean()
+    ties=json.loads(download('phaseJson').read_text())['result']['cases'][0]['counts']
+    assert sum(ties)==12 and ties[767:769]==[0,2]
     choose('preset','gradient')
     click('tab-phases')
     assert json.loads(download('phaseJson').read_text())['result']['cases'][1]['empty']==6

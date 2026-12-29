@@ -77,6 +77,27 @@ test('a common random trigger has two correlated crossings per bin',()=>{
   }
 })
 
+test('both slopes keep half-amplitude ties without moving nearby samples',()=>{
+  for (const bits of [3,10,14]) {
+    const adc=compile(ideal(bits))
+    for (const centerPct of [0,100]) {
+      const k=adc.size*(centerPct===0 ? .75 : .25)
+      const test={centerPct,spanPct:300}
+      function pair(samples,cycles,phaseDeg) {
+        const [row]=phaseStudy(adc,test,{samples,cycles,phaseDeg}).cases
+        return row.counts.slice(k-1,k+1)
+      }
+      // An exact tie goes to k. Perturb the phase and one slope falls below it.
+      assert.deepEqual(pair(12,1,0),[0,2])
+      assert.deepEqual(pair(36,3,30),[0,6])
+      for (const angle of [1e-7,360-1e-7]) assert.deepEqual(pair(12,5,angle),[1,1])
+      // Only one of the two crossings is on this odd grid.
+      for (const angle of centerPct===0?[30,150]:[210,330])
+        assert.deepEqual(pair(5,1,angle),[0,1])
+    }
+  }
+})
+
 test('phase extrema include exact center ties and overdriven shifted bins',()=>{
   const adc=compile({...ideal(3),offset:1.5})
   const plan={samples:4,cycles:1,phaseDeg:0}

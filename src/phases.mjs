@@ -29,12 +29,16 @@ function missProbability(lo,hi,phases) {
   return Math.max(0,gap-width)+Math.max(0,1-gap-width)
 }
 
-// Keep the two zeros and both extrema exact. At a threshold the comparator
-// selects the higher code, including the falling half of the sine.
-function unitSine(j,n) {
-  const u=j>n/2?j-n:j
-  const angle=Math.min(Math.abs(u),n/2-Math.abs(u))
-  return Math.sign(u)*Math.sin(2*Math.PI*angle/n)
+// Fold to [-90°,90°] in units of 1/n degree before converting to radians.
+// Subtract whole grid steps first so the start retains its fractional part
+// near zero. sin(π/6) rounds below 0.5 and would break exact comparator ties.
+function unitSine(i,n,start) {
+  const step=360*i
+  const angle=start<=90*n-step ? step+start :
+    start<=270*n-step ? (180*n-step)-start : (step-360*n)+start
+  if (Math.abs(angle)===30*n) return Math.sign(angle)*.5
+  if (Math.abs(angle)===90*n) return Math.sign(angle)
+  return Math.sin(Math.PI*angle/(180*n))
 }
 
 export function phaseStudy(adc,test,plan=phaseDefaults) {
@@ -58,11 +62,11 @@ export function phaseStudy(adc,test,plan=phaseDefaults) {
   }
   function run(cycles) {
     const repeats=gcd(samples,cycles),phases=samples/repeats
-    const start=(phases*phaseDeg%360)/360
+    const start=phases*phaseDeg%360
     const counts=new Array(size).fill(0)
     // Time ordering is immaterial only for this noiseless, reset-per-sample SAR.
     for (let i=0;i<phases;i++) {
-      const input=center+amplitude*unitSine(i+start,phases)
+      const input=center+amplitude*unitSine(i,phases,start)
       counts[convert(adc,input)]+=repeats
     }
     const iid=analyzeHistogram(counts,stimulus)
