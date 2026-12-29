@@ -150,7 +150,23 @@ with sync_playwright() as pw:
     clean()
     choose('preset','sparse')
     assert '18' in pg.inner_text('#view')
+    choose('preset','ideal')
+    click('tab-phases')
+    clean()
+    assert pg.evaluate('location.hash')=='#ideal/phases'
+    study=json.loads(download('phaseJson').read_text())['result']
+    assert [row['empty'] for row in study['cases']]==[593,0]
+    field('phaseStart').fill('0.1')
+    field('phaseStart').press('Enter')
+    assert json.loads(download('phaseJson').read_text())['result']['cases'][0]['empty']==244
+    click('phaseReset')
+    assert field('phaseStart').input_value()=='0'
+    click('lang')
+    assert 'Mean reachable bins missed' in pg.inner_text('#view')
+    click('lang')
     choose('preset','gradient')
+    click('tab-phases')
+    assert json.loads(download('phaseJson').read_text())['result']['cases'][1]['empty']==6
     click('tab-fit')
     pairs=download('pairsCsv')
     download('lut')
@@ -247,7 +263,7 @@ with sync_playwright() as pw:
         clean()
     checks=layout_checks=study_checks=0
     widths=[1366,1024,768,390,320]
-    tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
+    tabs=['array','rc','static','density','phases','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
     for width in widths:
         pg.set_viewport_size({'width':width,'height':900})
         for tab in tabs:
@@ -266,7 +282,7 @@ with sync_playwright() as pw:
         'python':python_version(),'playwright':version('playwright'),'widths':widths,
         'responsiveViewChecks':checks,'layoutViewChecks':layout_checks,'studyChapterChecks':study_checks,
         'consoleErrors':failures,'tabs':len(tabs),'rcExports':True,
-        'csvRoundTrips':8,'benchRetest':True,'biasReplay':True,
+        'csvRoundTrips':8,'benchRetest':True,'biasReplay':True,'phaseGridReplay':True,
         'projectRoundTrip':True,'invalidProjectRejected':True}
     (out/'browser.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
     print(report)

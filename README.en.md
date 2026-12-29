@@ -6,6 +6,10 @@
 
 [![Charge array and successive approximation](docs/english.png)](https://7w0nder5.github.io/016-bitforge/?lang=en)
 
+**[Where did 593 empty bins go?](https://7w0nder5.github.io/016-bitforge/?lang=en#ideal/phases)** Take 32,768 samples of an overdriven sine on an ideal 10-bit SAR, starting at 0°. At 1,376 cycles each of 1,024 phases repeats 32 times. Misapplying an independent-draw test would flag all 593 empty bins. At 1,377 cycles every code appears. The [mismatched array](https://7w0nder5.github.io/016-bitforge/?lang=en#gradient/phases) still has six empty bins. Try `node cli.mjs phases examples/ideal.json 32768 1376 0.1` to shift the trigger by 0.1° without changing either clock. Only 244 bins are now empty in the first row.
+
+The coherent test uses the project's sine center and span, with no jitter or comparator noise. For each code it projects the rising and falling sine intervals onto one phase-grid cell and counts their overlap once. The predicted average of 373.479 missed positive-width bins assumes one uniformly random start for the entire 1,376-cycle record. The [regression test](tests/phases.test.mjs) checks the calculation against chronological SAR trials and a separate sweep over 8,192 starting phases. Coprime cycles alone do not guarantee coverage for narrow bins.
+
 **[iCEBreaker correction core](fpga/README.md)** · Every one of the 1,024 input codes agrees at the UART pin in RTL and synthesized functional simulation. The revised adder raises the routed estimate from 9.21 to 17.99 MHz at a 12 MHz target. Bitstream built, physical board untested.
 
 **[Which codes matter?](docs/carry.md)** · Four B9 points account for 54.69% of the held-out reduction in squared error on published Pico data. Removing those points still leaves a drop from 0.24629 to 0.03893 LSB RMS on the remaining codes. Run `node cli.mjs pico-ablation`. See [measurement sources](docs/measurement-evidence.md).

@@ -3,6 +3,7 @@ import { check, convert } from './src/sar.mjs'
 import { stats, tune, bound } from './src/silicon.mjs'
 import { inspect, readCsv, csv } from './src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from './src/lab.mjs'
+import { phaseDefaults, phaseStudy } from './src/phases.mjs'
 import { study } from './src/study.mjs'
 import { encodeRom } from './src/rom.mjs'
 import { carryAttribution, carryBudget } from './src/carry-budget.mjs'
@@ -22,6 +23,7 @@ const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   static-csv    exact code widths and errors
   counts-csv    simulated histogram
   density [CSV] simulated or imported code,count
+  phases [N C DEG] coherent sine, N samples and C cycles starting at DEG degrees
   calibrate     compare reconstruction errors on a separate record
   pairs-csv     reference pairs for bit fitting
   fit CSV       split code,inputLsb into fit and holdout halves
@@ -61,6 +63,12 @@ function run(args) {
     const {log,...settings}=capture
     if(cmd==='bias-csv') return csv(['code','inputLsb'],[log.codes,log.inputs])
     return {...settings,replays:[0,1/64,1/32,1/16,1/8,1/4].map(e=>biasReplay(capture,e))}
+  }
+  if (cmd==='phases') {
+    check(file && (args.length===2 || args.length===5 && args.slice(2).every(v=>v.trim())),usage)
+    const project=JSON.parse(read(file)),{adc}=inspect(project)
+    const plan=args.length===2?phaseDefaults:{samples:+arg,cycles:+args[3],phaseDeg:+args[4]}
+    return {project,result:phaseStudy(adc,project.test,plan)}
   }
   check(file && (cmd==='merge-csv'?args.length===4:args.length<=3),usage)
   if (cmd==='plan-csv') check(arg,usage)
@@ -108,6 +116,7 @@ function run(args) {
       const h=histogram(p,adc,arg?parse('code,count').values:null)
       const {kind,samples,peakDnl,peakInl,zeroHits,zeroHitUpperProbability}=h
       return {kind,stimulus:h.stimulus,samples,peakDnl,peakInl,zeroHits,zeroHitUpperProbability,
+        sampling:arg?'unverified-import':'independent-simulation',requiresIndependentDraws:true,
         confidence:h.confidence,perCodeRisk:h.perCodeRisk,familyZeroHits:h.familyZeroHits,coverageSamples:h.coverageSamples}
     }
     case 'calibrate':

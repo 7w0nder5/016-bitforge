@@ -8,6 +8,8 @@
 
 [![点击版图单元，跟踪 10 次试探和判决](docs/array.png)](https://7w0nder5.github.io/016-bitforge/#gradient)
 
+**[多放一个周期，593 个空码去哪里了？](https://7w0nder5.github.io/016-bitforge/#ideal/phases)** 理想 10 位 ADC 采 32,768 点，输入正弦恰好走过 1,376 周期。每个相位重复 32 次，593 个码一次也没出现。只把周期数改成 1,377，空码降到 0。换成[失配阵列](https://7w0nder5.github.io/016-bitforge/#gradient/phases)仍有 6 个。运行 `node cli.mjs phases examples/ideal.json`，按[相位覆盖推导](docs/density.md)检查起相和码宽的作用。
+
 **[iCEBreaker 数字校正器](fpga/README.md)** · 穷举 1,024 个输入码，RTL 和综合后网表的串口输出均与软件逐码一致。优化权重加法后，12 MHz 目标下布线估计由 9.21 升至 17.99 MHz。已生成位流，尚未上板。
 
 **[哪些码决定了预测误差](docs/carry.md)** · 公开 Pico 数据的 4,092 个留出点中，B9 仅 4 点，却贡献 54.69% 的平方误差降幅。把它们排除后，其他进位组仍把 RMS 从 0.24629 降到 0.03893 LSB。运行 `node cli.mjs pico-ablation` 或查看[测量依据](docs/measurement-evidence.md)。
@@ -107,7 +109,7 @@ node cli.mjs rom examples/gradient.json > centers.mem
 node cli.mjs --help
 ```
 
-- [操作手册](docs/manual.md) 包括 10 个工程、13 个视图、3 种输入 CSV、参数范围及测量回放。
+- [操作手册](docs/manual.md) 包括 10 个工程、14 个视图、3 种输入 CSV、参数范围及测量回放。
 - [码密度](docs/density.md) 与 [FFT](docs/spectrum.md) 说明采样条件、统计区间和指标定义。
 - [验证记录](docs/validation.md) 提供构建、测试、七小时运行、独立 NumPy 复算、Microsoft Edge 检查和发布包复现命令。
 - [数字逻辑](docs/rtl.md) 给出时序约定、定点格式、Yosys 有界验证和 ROM 读回流程。

@@ -12,12 +12,16 @@
 | `#ideal` | ideal.json | 改分辨率，检查 DNL、INL 和原始重建 RMS |
 | `#slow` | slow.json | 将残留系数从 0.004 改到 0，观察缺码数 |
 | `#sparse` | sparse.json | 把样本量从 4,096 增至 262,144，对照零命中与缺码 |
+| `#ideal/phases` | ideal.json | 对照 1,376 与 1,377 周期，再把起相改为 0.1° |
+| `#gradient/phases` | gradient.json | 换频后仍为空的 6 个码，在静态线性页逐个检查 |
 | `#leak` | leak.json | 保持 173.33 个周期，比较矩形、Hann 和 Blackman–Harris 窗 |
 | `#noise` | noise.json | 先把抖动归零，再把比较噪声归零，比较 SINAD |
 | `#recover` | recover.json | 查看限制码，下载初次验收记录，再用两次补测收窄评分区间 |
 | `#ambiguous` | ambiguous.json | 核对补测后仍跨越 0.75 LSB 的上下界 |
 
-其他入口 `#array`、`#static`、`#density`、`#fit`、`#fft`、`#trim`、`#probe`、`#carry`、`#sweep`、`#fixed`、`#layout`、`#study` 打开对应视图。新开页面默认使用 gradient 参数。
+其他入口 `#array`、`#static`、`#density`、`#phases`、`#fit`、`#fft`、`#trim`、`#probe`、`#carry`、`#sweep`、`#fixed`、`#layout`、`#study` 打开对应视图。新开页面默认使用 gradient 参数。
+
+在[相干采样](density.md)中，点数、周期数和起相只对当前实验生效。用面板右上角的 JSON 保存采样结果和工程，换工程后这三项恢复默认值。采样率取自动态频谱页。正弦中心和峰峰值取自码密度页，选择随机相位正弦后可以修改。表中的“误用独立筛查”用于演示错误的统计假设，不作为验收依据。
 
 - [RC 瞬态](rc.md)入口为 `#rc`。工程参数中的标量残留在此页由多节点响应替代，另行导出瞬态设置。
 - [逐片验收](probing.md)可以导入单一档位的参考源记录，导出下一批电压点，并追加读数。

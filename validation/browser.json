@@ -1,9 +1,9 @@
 {
-  "pageSha256": "eba917f52d582091d4f2a08572ab7cb328da9a9cbad8b2f287072df2e01d8c59",
-  "scriptSha256": "0a420b12a1f08a8daee616d0848d11e014c8862124886b59f6a7b7039ecb0f5c",
-  "startUtc": "2026-12-28T22:46:21.664+00:00",
-  "utc": "2026-12-28T22:46:47.321+00:00",
-  "seconds": 25.656273400003556,
+  "pageSha256": "c736aa49940632db6a14b6b76170d001da4c88dea14a48df776f5ea713a8a315",
+  "scriptSha256": "92dcb6dd965471ab0580acebf207eb8c6a1e5541b6aba6b1b6ec47415a7d7c61",
+  "startUtc": "2026-12-29T12:23:52.519+00:00",
+  "utc": "2026-12-29T12:24:17.304+00:00",
+  "seconds": 24.78441799999564,
   "engine": "Microsoft Edge",
   "version": "159.0.4402.78",
   "offline": true,
@@ -16,15 +16,16 @@
     390,
     320
   ],
-  "responsiveViewChecks": 65,
+  "responsiveViewChecks": 70,
   "layoutViewChecks": 5,
   "studyChapterChecks": 20,
   "consoleErrors": [],
-  "tabs": 13,
+  "tabs": 14,
   "rcExports": true,
   "csvRoundTrips": 8,
   "benchRetest": true,
   "biasReplay": true,
+  "phaseGridReplay": true,
   "projectRoundTrip": true,
   "invalidProjectRejected": true
 }

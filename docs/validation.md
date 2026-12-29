@@ -67,5 +67,5 @@ node validation/endurance.mjs --batches 1 replay-016 12345
 ## 数字逻辑、浏览器和归档
 
 - 在独立环境安装 `yowasp-yosys` 后运行 `python validation/formal.py` 与 `python validation/fixed.py`。安装 Icarus Verilog 后运行 `python validation/cosim.py`，再用 `node tools/trace.mjs` 重建时序图数据。详见[数字验证范围](rtl.md)。
-- Windows 装有 Microsoft Edge 及 Python Playwright 时运行 `python validation/browser.py docs/index.html out`。脚本显式指定 Microsoft Edge 的可执行文件，使用临时隔离环境且断网，不读取个人浏览器配置。[浏览器记录](../validation/browser.json) 覆盖 13 个视图、5 个屏宽、4 个批次分栏、工程文件、CSV 回放、键盘操作和错误输入。
+- Windows 装有 Microsoft Edge 及 Python Playwright 时运行 `python validation/browser.py docs/index.html out`。脚本显式指定 Microsoft Edge 的可执行文件，使用临时隔离环境且断网，不读取个人浏览器配置。[浏览器记录](../validation/browser.json) 覆盖 14 个视图、5 个屏宽、4 个批次分栏、相干采样起相变化和 JSON 导出、工程文件、CSV 回放、键盘操作和错误输入。
 - 用 Python 3.12 运行 `python tools/package.py out`。归档使用固定清单、固定时间和 SHA-256，文件已存在时拒绝覆盖。解压至新目录后可将上述浏览器命令的第一个参数指向 BitForge.html。

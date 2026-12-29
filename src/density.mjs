@@ -129,9 +129,25 @@ function stimulusModel(stimulus, size) {
     finite(center,'sine center')
     finite(amplitude,'sine amplitude')
     check(amplitude>0 && center-amplitude<0 && center+amplitude>size, 'Sine stimulus must overdrive both rails')
-    const cdf=x=>.5+Math.asin(Math.max(-1,Math.min(1,(x-center)/amplitude)))/Math.PI
     const inverse=p=>center-amplitude*Math.cos(Math.PI*p)
-    const mass=(left,right)=>Math.max(0,cdf(right)-cdf(left))
+    const low=center-amplitude,high=center+amplitude
+    // Cosine of the crossing angle. Measure distance from the nearer
+    // extremum before division to retain small intervals close to a rail.
+    function cosine(x) {
+      const d=Math.min(1,Math.min(x-low,high-x)/amplitude)
+      return Math.sqrt(d*(2-d))
+    }
+    function mass(left,right) {
+      const a=Math.max(left,low),b=Math.min(right,high)
+      if (b<=a) return 0
+      if (a===low && b===high) return 1
+      // The tangent of half the angular difference equals the difference
+      // of sines divided by the sum of cosines. Do not subtract two CDFs.
+      const width=(b-a)/amplitude
+      const delta=Number.isFinite(width)?width:
+        (b===high?1:(b-center)/amplitude)-(a===low?-1:(a-center)/amplitude)
+      return 2*Math.atan2(delta,(a===low?0:cosine(a))+(b===high?0:cosine(b)))/Math.PI
+    }
     return {kind:'sine',center,amplitude,mass,inverse}
   }
   throw new RangeError('Stimulus kind must be uniform or sine')

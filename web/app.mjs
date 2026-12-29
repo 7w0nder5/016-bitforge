@@ -3,6 +3,7 @@ import { check, convert } from '../src/sar.mjs'
 import { tune, bound } from '../src/silicon.mjs'
 import { preset, presets, inspect, csv, readCsv } from '../src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from '../src/lab.mjs'
+import { phaseDefaults, phaseStudy } from '../src/phases.mjs'
 import { study } from '../src/study.mjs'
 import { chip, graph, colors, palette } from './plots.mjs'
 import { encodeRom } from '../src/rom.mjs'
@@ -22,7 +23,7 @@ import { circuit, rcDefaults } from '../src/rc.mjs'
 
 const $=sel=>document.querySelector(sel)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
-const tabs=['array','rc','static','density','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
+const tabs=['array','rc','static','density','phases','fit','fft','trim','probe','carry','sweep','fixed','layout','study']
 const intro={gradient:'array',curve:'trim',woven:'array',slow:'static',sparse:'density',leak:'fft',noise:'fft',ideal:'static',recover:'probe',ambiguous:'probe'}
 const chapters=['study','budget','retest','bias']
 function readLabRoute() {
@@ -55,7 +56,7 @@ const legend=labels=>`<div class="legend">${labels.map((v,i)=>`<span><i class="d
 const bar=(v,max,color)=>`<div class="bar"><div style="width:${100*v/max}%;background:${color}"></div></div>`
 const layouts=()=>[['packed',l('连续排列','Packed')],['mirror',l('中心镜像','Mirrored')],['woven',l('镜像交织','Interleaved')]]
 const bilingual=(keys,zh,us)=>keys.map((key,i)=>[key,zh[i],us[i]])
-const viewList=bilingual(tabs,['阵列与判决','RC 瞬态','静态线性','码密度','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
+const viewList=bilingual(tabs,['阵列与判决','RC 瞬态','静态线性','码密度','相干采样','数字校准','动态频谱','电容修调','逐片验收','进位诊断','噪声扫描','定点 RTL','版图优化','批次实验'],['Array & SAR','RC transient','Linearity','Histogram','Coherent sampling','Calibration','Spectrum','Trim','Verify','Carry','Sweeps','RTL','Placement','Study'])
 const chapterList=bilingual(chapters,['布局与修调','量测预算','选择性补测','误差界失效'],['Symmetry','Test budget','Retest','Bound violation'])
 const demoList=bilingual(presets,
   ['纵向梯度与缺码','镜像阵列的二次偏差','交织阵列','理想量化器','DAC 建立不足','零命中的陷阱','非相干泄漏','采样抖动与噪声','两次补测确认通过','仍然无法判定'],
@@ -172,7 +173,7 @@ function densityView() {
     ${field('samples',l('模拟样本数','Simulated N'),p.test.samples,1)}${field('testSeed',l('采样种子','Test seed'),p.test.seed,1)}</div>`+
     (p.test.kind==='sine'? `<div class="controls">${field('spanPct',l('峰峰值 / %FS','Peak to peak / %FS'),p.test.spanPct,.1)}${field('centerPct',l('中心 / %FS','Center / %FS'),p.test.centerPct,.1)}</div>`:'')+
     hint(l('均匀输入覆盖满量程。正弦需越过两端，先设定实际峰峰值和中心。CSV 需使用相同激励，表头 code,count。','Uniform input covers full scale. Set actual sine span and center to cross both rails. Match the stimulus for code,count CSV.'))+
-    (imports.counts?note(l('已导入计数。顶部指标始终来自阵列模型。','Imported counts. Top metrics always refer to the array model.')):'')+
+    (imports.counts?note(l('已导入计数。文件无法验证采样独立性。相干采样时请勿使用下方概率界和筛查结果。顶部指标来自阵列模型。','Counts alone cannot verify independence. Ignore the probability bounds and flags for coherent records. Top metrics refer to the array model.'),true):'')+
     cells([[l('总样本','Samples'),grouped(h.samples)],[l('零命中码','Empty bins'),h.zeroHits.length],[l('估计峰值 |DNL|','Estimated peak |DNL|'),num(h.peakDnl)],[l('估计峰值 |INL|','Estimated peak |INL|'),num(h.peakInl)]]),
     btn('countsImport',l('导入计数','Load counts'))+btn('countsCsv','CSV ↓')+(imports.counts?btn('simulation',l('返回仿真','Simulate')):''))+
     panel(l('观测与期望','Observed vs expected'),cursorBar()+legend(keys)+graph(chart,{...span(),title:'Counts'})+
@@ -181,7 +182,31 @@ function densityView() {
     note(l(`同时筛查 ${grouped(h.size)} 个码，按 Bonferroni 校正后有 ${h.familyZeroHits.length} 个空码值得复查。理想 ADC 在当前激励下独立采样 ${budget} 次，可将出现任一空码的概率上界压至 5%。`,
       `Screening all ${grouped(h.size)} codes flags ${h.familyZeroHits.length} empty bins after Bonferroni correction. For an ideal ADC with this source, ${budget} independent draws bound the risk of any empty bin at 5%.`))+
     `<div class="actions">${first.map(i=>btn('code-'+i,i)).join('')}${first.length<h.zeroHits.length?'…':''}</div>`,
-    btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
+    btn('tab-phases',l('相位重复时 →','Repeated phases →'),'link')+btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
+}
+let phasePlan=phaseDefaults
+const getPhases=()=>cache.phases??=phaseStudy(d.adc,p.test,phasePlan)
+function phaseView() {
+  const {samples,stimulus,cases}=getPhases()
+  const first=cases[0], k=cursor, tones=cases.map(r=>grouped(r.cycles)+l(' 周期',' cycles'))
+  return panel(l('正弦同步采样，空码来自哪里？','Why are coherent sine bins empty?'),
+    `<div class="controls">${field('phaseN',l('记录点数 N','Samples N'),samples,1)}${field('phaseC',l('周期数 C','Cycles C'),first.cycles,1)}${field('phaseStart',l('起相 / °','Start / °'),phasePlan.phaseDeg)}</div>`+
+    hint(l(`按工程正弦设置，中心 ${num(stimulus.center)} LSB，振幅 ${num(stimulus.amplitude)} LSB，无抖动和比较器噪声。只使用模型，不读取导入记录。请用本区 JSON 保存采样设置。`,
+      `Project sine at ${num(stimulus.center)} LSB center and ${num(stimulus.amplitude)} LSB amplitude. No jitter or comparator noise. The model ignores imports. Save these capture settings with this panel’s JSON.`))+
+    table([l('周期','Cycles'),l('频率 / Hz','Tone / Hz'),l('不同相位','Phases'),l('每相位次数','Repeats'),l('空码','Empty'),l('漏掉的可达码','Reachable missed'),l('误用独立筛查','Misapplied IID flags')],
+      cases.map(r=>[grouped(r.cycles),num(p.fft.sampleRate*r.cycles/samples,4),grouped(r.phases),grouped(r.repeats),r.empty,r.missedReachable,r.iidFlagsIfMisapplied]))+
+    note(l(`采样率 ${grouped(p.fft.sampleRate)} Hz。N 和 C 的最大公约数为 ${first.repeats}，所以 ${grouped(samples)} 点仅访问 ${grouped(first.phases)} 个相位。最后一列故意套用独立抽样的全码筛查，不能用于验收。`,
+      `At ${grouped(p.fft.sampleRate)} Hz, gcd(N, C) = ${first.repeats}. The ${grouped(samples)} samples visit ${grouped(first.phases)} distinct phases. The last column deliberately assumes independent draws. Do not use it for acceptance.`))+
+    hint(cases.length>1?l('第二行选最近的互素周期数，等距时取较高频率。改为 0.1° 起相，再对照两行。','The second row uses the nearest coprime cycle count, favoring the higher tone on ties. Try a 0.1° start.'):
+      l('周期数和点数已互素。不同相位也会落到同一码内，仍可能遗漏窄码。','N and C are coprime. Distinct phases can still hit the same code and miss narrow bins.')),
+    btn('phaseReset',l('恢复采样','Reset capture'))+btn('phaseJson','JSON ↓'))+
+    panel(l('随机起相时，哪些码容易漏掉？','Which bins depend on the trigger phase?'),
+      cells([[l('激励下零概率码','Zero source probability'),first.zeroSupport],
+        [l('平均漏掉的可达码','Mean reachable bins missed'),cases.map(r=>num(r.meanMissedReachable)).join(' / ')]])+
+      hint(l('每条记录只随机一次起相。按码宽在正弦上升段和下降段求交，合并覆盖的起相区间。曲线给出每个码的漏采概率，零概率码也会显示为 1。','One shared random start per record. The curves show miss probabilities after merging the rising and falling phase intervals. Codes with no source probability also show 1.'))+
+      cursorBar()+legend(tones)+graph(cases.map(r=>r.miss),{...span(),title:l('空码概率','Empty-bin probability'),min:0,max:1})+
+      table([l('周期','Cycles'),l('当前码计数','Count at cursor'),l('随机起相漏采率','Miss probability')],cases.map((r,i)=>[tones[i],grouped(r.counts[k]),num(100*r.miss[k],5)+'%'])),
+      btn('tab-static',l('核对精确码宽 →','Check widths →'),'link'))
 }
 function romHint(lut) {
   const r=encodeRom(lut)
@@ -647,7 +672,7 @@ function render(full=true) {
   const active=document.activeElement
   const key=active?.dataset.field,action=active?.dataset.action
   if (full) { controls(); metrics(); if (fold) $('#banks').open=true }
-  $('#view').innerHTML=({array:arrayView,rc:rcView,static:staticView,density:densityView,fit:fitView,fft:fftView,trim:trimView,study:studyView,
+  $('#view').innerHTML=({array:arrayView,rc:rcView,static:staticView,density:densityView,phases:phaseView,fit:fitView,fft:fftView,trim:trimView,study:studyView,
     probe:probeView,fixed:()=>timing()+fixedView(),carry:carryView,sweep:sweepView,layout:layoutsView})[tab]()
   if (tab==='array') drawMap()
   if (tab==='layout') drawLayouts()
@@ -660,6 +685,7 @@ function reset(next,name='',which=tab) {
   const checked=inspect(next)
   p=next; d=checked; id=name; tab=which
   rcSettings={...rcDefaults}
+  phasePlan=phaseDefaults
   imports={}; cache={}; focusCell=null; zoom=false; bit=0; probeIndex=null
   input=+(d.adc.size*.49834).toFixed(2)
   cursor=d.adc.size/2-1; bin=Math.round(p.fft.cycles)
@@ -684,6 +710,12 @@ function edit(key,value) {
   else if (key==='tick') tickIndex=value
   else if (key==='rcTime') rcTime=Number(value)
   else if (key==='rcBottom') rcBottom=Number(value)
+  else if (['phaseN','phaseC','phaseStart'].includes(key)) {
+    const name={phaseN:'samples',phaseC:'cycles',phaseStart:'phaseDeg'}[key]
+    const plan={...phasePlan,[name]:value}
+    cache.phases=phaseStudy(d.adc,p.test,plan)
+    phasePlan=plan
+  }
   else if (Object.hasOwn(rcDefaults,key)) {
     const settings={...rcSettings,[key]:value}
     cache.net=circuit(p,settings)
@@ -793,6 +825,8 @@ function act(key) {
     }
     case 'staticCsv': return download('static.csv',exportStatic(d.static))
     case 'countsCsv': return download('counts.csv',exportHistogram(getHist()))
+    case 'phaseJson': return save('phases',{project:p,result:getPhases()})
+    case 'phaseReset': phasePlan=phaseDefaults; cache.phases=null; break
     case 'codesCsv': return download('codes.csv',csv(['code'],[getSpectrum().codes]))
     case 'binsCsv': return download('spectrum.csv',exportSpectrum(getSpectrum()))
     case 'pairsCsv': {

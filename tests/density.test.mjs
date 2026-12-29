@@ -85,6 +85,16 @@ test('indexed conversion matches every bit trial, including collapsed bins and o
   }
 })
 
+test('very wide sines preserve central code mass and overdriven end bins',()=>{
+  for(const amplitude of [1e17,1e300]){
+    const source={kind:'sine',center:4,amplitude}
+    const h=analyzeHistogram([5,0,0,0,0,0,0,5],source)
+    for(const p of h.probabilities.slice(1,-1)) assert.ok(Math.abs(p*amplitude*Math.PI-1)<1e-14)
+    assert.ok(Math.abs(h.probabilities.reduce((a,b)=>a+b,0)-1)<1e-15)
+    assert.deepEqual(expectedHistogram(compile(ideal(3)),source,10),h.expected)
+  }
+})
+
 test('independent comparator noise still consumes one draw per bit',()=>{
   const adc=compile(ideal(6)),seed=611,samples=2048,noiseSigma=.25
   const run=simulateUniform(adc,{samples,seed,noiseSigma})
