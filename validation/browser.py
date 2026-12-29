@@ -156,6 +156,14 @@ with sync_playwright() as pw:
     assert pg.evaluate('location.hash')=='#ideal/phases'
     study=json.loads(download('phaseJson').read_text())['result']
     assert [row['empty'] for row in study['cases']]==[593,0]
+    captures=json.loads(download('triggerJson').read_text())['result']
+    assert captures['firstGuarded']==4 and captures['guard']['toleranceDeg']>.011
+    assert [row['empty'] for row in captures['cases']]==[593,0,0]
+    field('triggerCount').fill('3')
+    field('triggerCount').press('Enter')
+    assert json.loads(download('triggerJson').read_text())['result']['cases'][2]['empty']==19
+    click('useTriggerCount')
+    assert json.loads(download('triggerJson').read_text())['result']==captures
     field('phaseStart').fill('0.1')
     field('phaseStart').press('Enter')
     assert json.loads(download('phaseJson').read_text())['result']['cases'][0]['empty']==244
@@ -180,6 +188,11 @@ with sync_playwright() as pw:
     choose('preset','gradient')
     click('tab-phases')
     assert json.loads(download('phaseJson').read_text())['result']['cases'][1]['empty']==6
+    assert json.loads(download('triggerJson').read_text())['result']['cases'][2]['empty']==7
+    click('useTriggerCount')
+    stepped=json.loads(download('triggerJson').read_text())['result']
+    assert stepped['records']==5 and stepped['cases'][2]['empty']==6
+    assert stepped['cases'][2]['missedReachable']==0
     click('tab-fit')
     pairs=download('pairsCsv')
     download('lut')
@@ -296,7 +309,7 @@ with sync_playwright() as pw:
         'responsiveViewChecks':checks,'layoutViewChecks':layout_checks,'studyChapterChecks':study_checks,
         'consoleErrors':failures,'tabs':len(tabs),'rcExports':True,
         'csvRoundTrips':8,'benchRetest':True,'biasReplay':True,'phaseGridReplay':True,
-        'projectRoundTrip':True,'invalidProjectRejected':True}
+        'triggerReplay':True,'projectRoundTrip':True,'invalidProjectRejected':True}
     (out/'browser.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
     print(report)
     browser.close()

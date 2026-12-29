@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { convert, transfer, compile, ideal } from '../src/sar.mjs'
 import { inspect, preset } from '../src/project.mjs'
-import { phaseStudy, phaseDefaults } from '../src/phases.mjs'
+import { phaseStudy, phaseDefaults, triggerStudy } from '../src/phases.mjs'
 
 function study(id,change={}) {
   const project=preset(id)
@@ -123,4 +123,154 @@ test('invalid phase plans fail and CLI uses the same experiment',()=>{
   assert.equal(spawnSync(process.execPath,[...args,'32768'],opts).status,1)
   const density=execFileSync(process.execPath,['cli.mjs','density','examples/gradient.json','examples/counts.csv'],opts)
   assert.equal(JSON.parse(density).sampling,'unverified-import')
+})
+
+// Full chronological replay, without lattice compression or the arc model.
+function record(adc,run,startDeg,counts) {
+  const {samples,cycles,stimulus:{center,amplitude}}=run
+  for(let i=0;i<samples;i++) {
+    const angle=(startDeg+360*(i*cycles%samples)/samples)%360
+    const sine=angle===0||angle===180?0:angle===30||angle===150?.5:
+      angle===210||angle===330?-.5:Math.sin(angle*Math.PI/180)
+    counts[convert(adc,center+amplitude*sine)]++
+  }
+}
+
+test('all three schedules reproduce every chronological conversion and every prefix',t=>{
+  let trials=0
+  for(const [id,plan,records] of [['ideal',phaseDefaults,4],['gradient',phaseDefaults,5],
+    ['slow',{samples:117,cycles:39,phaseDeg:317.991},7],
+    ['ideal',{samples:4096,cycles:173,phaseDeg:.1},3]]) {
+    const project=preset(id),{adc}=inspect(project)
+    const run=triggerStudy(adc,project.test,plan,records)
+    const excluded=new Set(run.zeroSupport)
+    for(const row of run.cases) {
+      const counts=new Array(adc.size).fill(0)
+      let remaining=adc.size-excluded.size
+      for(const step of row.triggers) {
+        record(adc,run,step.startDeg,counts)
+        trials+=run.samples
+        const missed=counts.filter((count,k)=>!count&&!excluded.has(k)).length
+        assert.equal(step.newReachable,remaining-missed)
+        assert.equal(step.missedReachable,missed)
+        remaining=missed
+      }
+      assert.equal(row.missedReachable,remaining)
+      assert.deepEqual(row.counts,counts)
+      assert.equal(row.counts.reduce((a,b)=>a+b),records*run.samples)
+    }
+    const merged=phaseStudy(adc,project.test,{samples:run.phases*records,cycles:1,phaseDeg:plan.phaseDeg})
+    assert.deepEqual(run.cases[2].counts,merged.cases[0].counts.map(x=>x*run.repeats))
+  }
+  t.diagnostic(trials+' chronological SAR conversions checked')
+})
+
+test('the fixed tone has distinct same-start, independent and stepped expectations',()=>{
+  const project=preset('ideal'),{adc}=inspect(project)
+  const run=triggerStudy(adc,project.test)
+  const [same,random,stepped]=run.cases
+  assert.equal(run.phases,1024)
+  assert.equal(run.firstGuarded,4)
+  assert.equal(run.guard.stepDeg,.087890625)
+  assert.ok(Math.abs(run.guard.toleranceDeg-.0110684357245)<1e-12)
+  assert.deepEqual(same.triggers.map(t=>t.missedReachable),[593,593,593,593])
+  assert.deepEqual(stepped.triggers.map(t=>t.missedReachable),[593,114,0,0])
+  assert.deepEqual(random.triggers.map(t=>t.missedReachable),[482,272,4,0])
+  assert.ok(Math.abs(random.meanMissedReachable-41.13454290476)<1e-9)
+  // Numerically integrate one cell, then take the product of the
+  // independent record probabilities for each bin separately.
+  const hits=new Uint16Array(adc.size),starts=2048
+  for(let j=0;j<starts;j++) {
+    const seen=new Set()
+    for(let k=0;k<run.phases;k++) {
+      const angle=2*Math.PI*((j+.5)/starts+k)/run.phases
+      seen.add(convert(adc,run.stimulus.center+run.stimulus.amplitude*Math.sin(angle)))
+    }
+    for(const code of seen) hits[code]++
+  }
+  const integrated=hits.reduce((s,n)=>s+(1-n/starts)**run.records,0)
+  assert.ok(Math.abs(integrated-random.meanMissedReachable)<.01)
+  assert.equal(stepped.meanMissedReachable,0)
+  assert.ok(Math.abs(same.meanMissedReachable-373.4792220893)<1e-9)
+  const three=triggerStudy(adc,project.test,phaseDefaults,3)
+  assert.equal(three.cases[2].missedReachable,19)
+  assert.equal(three.guard.missPhaseDeg,0)
+  assert.equal(three.cases[2].counts[three.guard.code],0)
+  const changed=triggerStudy(adc,{...project.test,seed:1})
+  assert.notDeepEqual(changed.cases[1].counts,random.counts)
+  assert.deepEqual(changed.cases[2],stepped)
+})
+
+test('a five-trigger margin survives independent errors and a larger error loses code 507',()=>{
+  const p=preset('gradient'),{adc}=inspect(p)
+  const four=triggerStudy(adc,p.test)
+  assert.deepEqual(four.zeroSupport,[255,508,509,510,511,767])
+  assert.equal(four.cases[2].empty,7)
+  assert.equal(four.guard.code,575)
+  assert.equal(four.cases[2].counts[575],0)
+  assert.equal(four.firstGuarded,5)
+  const run=triggerStudy(adc,p.test,phaseDefaults,5)
+  assert.equal(run.cases[2].empty,6)
+  assert.equal(run.guard.code,507)
+  const {stepDeg,toleranceDeg}=run.guard
+  assert.ok(Math.abs(toleranceDeg-.0070485596165)<1e-12)
+  const start=stepDeg/2
+  // Independent per-trigger perturbations around the same unknown start.
+  // Precompute both signs, then check every sign pattern at full resolution.
+  function countsAt(j,ratio) {
+    const bins=new Array(adc.size).fill(0)
+    record(adc,run,start+j*stepDeg+ratio*toleranceDeg,bins)
+    return bins
+  }
+  const signs=Array.from({length:5},(_,i)=>[countsAt(i,-.999),countsAt(i,.999)])
+  for(let mask=0;mask<32;mask++) {
+    const records=signs.map((rows,i)=>rows[mask>>i&1])
+    const empty=Array.from({length:adc.size},(_,k)=>k).filter(k=>records.every(row=>row[k]===0))
+    assert.deepEqual(empty,run.zeroSupport)
+  }
+  const outside=[1,1,1,-1,1].map((sign,i)=>countsAt(i,sign*1.001))
+  assert.ok(outside.every(row=>row[507]===0))
+})
+
+test('a larger trigger count can reintroduce a gap when the entire grid is redistributed',()=>{
+  const p=preset('slow'),{adc}=inspect(p)
+  const {sweep}=triggerStudy(adc,p.test)
+  assert.deepEqual(sweep.slice(3,6).map(s=>s.toleranceDeg>0),[true,false,true])
+  const gap=sweep[4]
+  const run=triggerStudy(adc,p.test,{...phaseDefaults,phaseDeg:gap.missPhaseDeg},5)
+  const counts=new Array(adc.size).fill(0)
+  for(const step of run.cases[2].triggers) record(adc,run,step.startDeg,counts)
+  assert.equal(counts[gap.code],0)
+})
+
+test('a zero-probability extremum can occur at an exact comparator tie',()=>{
+  const adc=compile({...ideal(3),offset:1})
+  const run=triggerStudy(adc,{centerPct:50,spanPct:125,seed:1},{samples:4,cycles:1,phaseDeg:0},3)
+  const tilted=triggerStudy(compile({...ideal(3),offset:2}),{centerPct:50,spanPct:125,seed:1},
+    {samples:4,cycles:1,phaseDeg:0},3)
+  assert.deepEqual(run.zeroSupport,[])
+  assert.deepEqual(tilted.zeroSupport,[7])
+  assert.equal(tilted.cases[0].counts[7],3)
+  assert.equal(tilted.cases[0].missedReachable,tilted.cases[0].empty)
+})
+
+test('exactly touching arcs report neither a positive margin nor a false missing witness',()=>{
+  for(const [offset,samples,records] of [[0,6,9],[-3,4,14],[-3,4,15]]) {
+    const adc=compile({...ideal(3),offset})
+    const {guard}=triggerStudy(adc,{centerPct:0,spanPct:250,seed:1},{samples,cycles:1,phaseDeg:0},records)
+    assert.equal(guard.toleranceDeg,0)
+    assert.equal(guard.missPhaseDeg,null)
+  }
+})
+
+test('CLI exports the same trigger plan, including nonzero origins and validation',()=>{
+  const project=preset('ideal'),{adc}=inspect(project)
+  const cmd=['cli.mjs','triggers','examples/ideal.json']
+  const opts={encoding:'utf8',cwd:new URL('../',import.meta.url)}
+  const plan={...phaseDefaults,phaseDeg:.1}
+  const out=execFileSync(process.execPath,[...cmd,'32768','1376','0.1','5'],opts)
+  assert.deepEqual(JSON.parse(out).result,triggerStudy(adc,project.test,plan,5))
+  for(const records of [0,-1,1.5,33,NaN]) assert.throws(()=>triggerStudy(adc,project.test,plan,records))
+  for(const bad of [['32768','1376','0'],['32768','1376','0','3.5'],['32768','1376','0','0x4']])
+    assert.equal(spawnSync(process.execPath,[...cmd,...bad],opts).status,1)
 })

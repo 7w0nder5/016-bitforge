@@ -3,7 +3,7 @@ import { check, convert } from '../src/sar.mjs'
 import { tune, bound } from '../src/silicon.mjs'
 import { preset, presets, inspect, csv, readCsv } from '../src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from '../src/lab.mjs'
-import { phaseDefaults, phaseStudy } from '../src/phases.mjs'
+import { phaseDefaults, phaseStudy, triggerStudy } from '../src/phases.mjs'
 import { study } from '../src/study.mjs'
 import { chip, graph, colors, palette } from './plots.mjs'
 import { encodeRom } from '../src/rom.mjs'
@@ -184,8 +184,41 @@ function densityView() {
     `<div class="actions">${first.map(i=>btn('code-'+i,i)).join('')}${first.length<h.zeroHits.length?'…':''}</div>`,
     btn('tab-phases',l('相位重复时 →','Repeated phases →'),'link')+btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
 }
-let phasePlan=phaseDefaults
+let phasePlan=phaseDefaults,triggerCount=4
 const getPhases=()=>cache.phases??=phaseStudy(d.adc,p.test,phasePlan)
+const getTriggers=()=>cache.triggers??=triggerStudy(d.adc,p.test,phasePlan,triggerCount)
+function triggerPanel() {
+  const {cases,guard,firstGuarded,records,samples,cycles,zeroSupport,seed}=getTriggers()
+  const tone=p.fft.sampleRate*cycles/samples
+  const labels=l(['原地重复','独立随机','等间隔'],['Same start','Independent','Equally spaced'])
+  const interval=guard.stepDeg*1e9/(360*tone)
+  const error=guard.toleranceDeg*1e9/(360*tone)
+  const precision=value=>value!==0 && Math.abs(value)<.000001?value.toExponential(4):num(value,9)
+  const lower=value=>{
+    const scale=10**(5-Math.floor(Math.log10(value)))
+    return String(Math.floor(value*scale)/scale)
+  }
+  const message=guard.toleranceDeg>0?
+    l('任意共同起相下，每次触发的附加相位误差绝对值严格小于 ','For any common start, keep each additional trigger error strictly below ')+
+      lower(guard.toleranceDeg)+'° ('+lower(error)+' ns)'+l('，即可覆盖所有正宽度码。限制码 ',' to cover every positive-width bin. Limiting code ')+guard.code:
+    guard.missPhaseDeg===null?l('没有正误差余量，临界点取决于等号判决。','No positive margin. Boundary ties can affect coverage.'):
+      l('存在漏采起相。例如 ','One start that misses a reachable bin is ')+guard.missPhaseDeg+'° · '+l('遗漏码 ','misses code ')+guard.code
+  return panel(l('频率固定时，怎样安排多次触发？','How should I trigger a fixed tone?'),
+    '<div class="controls">'+field('triggerCount',l('触发次数 R（1–32）','Records R (1–32)'),records,1)+'</div>'+
+    cells([[l('总采样点数','Total samples'),grouped(records*samples)],[l('等间隔步长','Phase step'),precision(guard.stepDeg)+'°'],
+      [l('等效延时','Time step'),precision(interval)+' ns'],[l('首个有正余量的 R','First R with margin'),firstGuarded??'—']])+
+    table([l('起相方案','Schedule'),l('空码','Empty'),l('可达码漏采','Reachable missed'),l('期望漏采数','Mean missed'),l('当前码计数','Count at cursor')],
+      cases.map((r,i)=>[labels[i],r.empty,r.missedReachable,num(r.meanMissedReachable,5),grouped(r.counts[cursor])]))+
+    note(message,guard.toleranceDeg===0)+
+    hint(l('每组频率和总采样点数相同。原地和等间隔方案的均值对共同起相取平均，随机方案每条记录独立抽起相。固定种子 ',
+      'All schedules use the same frequency and sample budget. Means average over a shared uniform start for repeated and stepped captures, and independent starts for random captures. Seed ')+seed+
+      l('。零概率码 ',' · Zero-probability bins ')+zeroSupport.length)+
+    table([l('记录','Record'),l('等间隔起相 / °','Stepped start / °'),l('新增可达码','New bins'),l('仍未覆盖','Still missed')],
+      cases[2].triggers.map((r,i)=>[i+1,precision(r.startDeg),r.newReachable,r.missedReachable]))+
+    hint(l('误差界基于无噪声、逐样本复位模型。不同 R 会重新排列全部相位，须分别核对。延时按输入正弦频率折算。','The bound assumes a noiseless converter reset before each sample. Changing R redistributes all phases. Recheck each schedule. Delays refer to the input sine.')),
+    (firstGuarded && firstGuarded!==records?btn('useTriggerCount',l('采用 ','Use ')+firstGuarded+l(' 次触发',' records')):'')+
+      btn('triggerJson',l('触发方案 JSON ↓','Trigger plan JSON ↓')))
+}
 function phaseView() {
   const {samples,stimulus,cases}=getPhases()
   const first=cases[0], k=cursor, tones=cases.map(r=>grouped(r.cycles)+l(' 周期',' cycles'))
@@ -200,6 +233,7 @@ function phaseView() {
     hint(cases.length>1?l('第二行选最近的互素周期数，等距时取较高频率。改为 0.1° 起相，再对照两行。','The second row uses the nearest coprime cycle count, favoring the higher tone on ties. Try a 0.1° start.'):
       l('周期数和点数已互素。不同相位也会落到同一码内，仍可能遗漏窄码。','N and C are coprime. Distinct phases can still hit the same code and miss narrow bins.')),
     btn('phaseReset',l('恢复采样','Reset capture'))+btn('phaseJson','JSON ↓'))+
+    triggerPanel()+
     panel(l('随机起相时，哪些码容易漏掉？','Which bins depend on the trigger phase?'),
       cells([[l('激励下零概率码','Zero source probability'),first.zeroSupport],
         [l('平均漏掉的可达码','Mean reachable bins missed'),cases.map(r=>num(r.meanMissedReachable)).join(' / ')]])+
@@ -686,6 +720,7 @@ function reset(next,name='',which=tab) {
   p=next; d=checked; id=name; tab=which
   rcSettings={...rcDefaults}
   phasePlan=phaseDefaults
+  triggerCount=4
   imports={}; cache={}; focusCell=null; zoom=false; bit=0; probeIndex=null
   input=+(d.adc.size*.49834).toFixed(2)
   cursor=d.adc.size/2-1; bin=Math.round(p.fft.cycles)
@@ -710,10 +745,15 @@ function edit(key,value) {
   else if (key==='tick') tickIndex=value
   else if (key==='rcTime') rcTime=Number(value)
   else if (key==='rcBottom') rcBottom=Number(value)
+  else if (key==='triggerCount') {
+    triggerCount=bound(value,1,32,'Trigger count',true)
+    cache.triggers=null
+  }
   else if (['phaseN','phaseC','phaseStart'].includes(key)) {
     const name={phaseN:'samples',phaseC:'cycles',phaseStart:'phaseDeg'}[key]
     const plan={...phasePlan,[name]:value}
     cache.phases=phaseStudy(d.adc,p.test,plan)
+    cache.triggers=null
     phasePlan=plan
   }
   else if (Object.hasOwn(rcDefaults,key)) {
@@ -826,7 +866,9 @@ function act(key) {
     case 'staticCsv': return download('static.csv',exportStatic(d.static))
     case 'countsCsv': return download('counts.csv',exportHistogram(getHist()))
     case 'phaseJson': return save('phases',{project:p,result:getPhases()})
-    case 'phaseReset': phasePlan=phaseDefaults; cache.phases=null; break
+    case 'triggerJson': return save('triggers',{project:p,result:getTriggers()})
+    case 'useTriggerCount': return edit('triggerCount',getTriggers().firstGuarded)
+    case 'phaseReset': phasePlan=phaseDefaults; triggerCount=4; cache.phases=null; cache.triggers=null; break
     case 'codesCsv': return download('codes.csv',csv(['code'],[getSpectrum().codes]))
     case 'binsCsv': return download('spectrum.csv',exportSpectrum(getSpectrum()))
     case 'pairsCsv': {

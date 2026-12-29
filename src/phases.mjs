@@ -1,4 +1,4 @@
-import { check, convert, transfer } from './sar.mjs'
+import { check, convert, transfer, rng } from './sar.mjs'
 import { bound, schema } from './silicon.mjs'
 import { analyzeHistogram } from './density.mjs'
 
@@ -41,7 +41,7 @@ function unitSine(i,n,start) {
   return Math.sin(Math.PI*angle/(180*n))
 }
 
-export function phaseStudy(adc,test,plan=phaseDefaults) {
+function geometry(adc,test,plan) {
   schema(plan,['samples','cycles','phaseDeg'],'phase plan')
   const {samples,cycles,phaseDeg}=plan
   bound(samples,4,1048576,'Record length',true)
@@ -60,6 +60,12 @@ export function phaseStudy(adc,test,plan=phaseDefaults) {
     const level=(edges[k]+offset-center)/amplitude
     arcs[k]=Math.asin(Math.max(-1,Math.min(1,level)))/(2*Math.PI)
   }
+  return {stimulus,arcs}
+}
+
+export function phaseStudy(adc,test,plan=phaseDefaults) {
+  const {stimulus,arcs}=geometry(adc,test,plan)
+  const {samples,cycles,phaseDeg}=plan,{size}=adc,{center,amplitude}=stimulus
   function run(cycles) {
     const repeats=gcd(samples,cycles),phases=samples/repeats
     const start=phases*phaseDeg%360
@@ -85,4 +91,85 @@ export function phaseStudy(adc,test,plan=phaseDefaults) {
   const cases=[run(cycles)]
   if (cases[0].repeats>1) cases.push(run(neighbor(samples,cycles)))
   return {samples,phaseDeg,stimulus,cases}
+}
+
+// Fold the two sine crossings onto the finer lattice. The two starts
+// partition one cell into gaps s and 1-s. Shrinking each arc by e on
+// either side still covers the cell when width - 2e > max(s,1-s).
+function clearance(arcs,phases,records) {
+  const n=phases*records,stepDeg=360/n
+  // The two folded starts can touch exactly (e.g. at 30°). Do not turn
+  // last-bit differences from asin and the wrapping into a gap or margin.
+  const roundoff=32*Number.EPSILON*n
+  let slack=Infinity,code=null,missPhaseDeg=null
+  for(let k=0;k+1<arcs.length;k++) {
+    const lo=arcs[k],hi=arcs[k+1]
+    if(hi===lo) continue
+    const width=n*(hi-lo),offset=n*(.5-hi-lo),s=offset-Math.floor(offset)
+    const gap=Math.max(s,1-s)
+    if(width-gap>=slack) continue
+    slack=width-gap
+    code=k
+    // A strict gap has an interior point, independent of tie handling.
+    const middle=n*lo+(s<.5?s:0)+(gap+width)/2
+    const fraction=middle-Math.floor(middle)
+    missPhaseDeg=slack>=-roundoff?null:Math.min(fraction,1-fraction)<(-slack-roundoff)/2?0:fraction*stepDeg
+  }
+  const toleranceDeg=Math.max(0,(slack-roundoff)*stepDeg/2)
+  return {records,stepDeg,code,toleranceDeg,missPhaseDeg}
+}
+
+// One independent start per record. Each record is internally coherent.
+// All captures keep the same tone and have exactly the same sample count.
+export function triggerStudy(adc,test,plan=phaseDefaults,records=4) {
+  bound(records,1,32,'Trigger count',true)
+  const {stimulus,arcs}=geometry(adc,test,plan)
+  const {samples,cycles,phaseDeg}=plan,{center,amplitude}=stimulus
+  const repeats=gcd(samples,cycles),phases=samples/repeats
+  const random=rng(test.seed)
+  const sweep=Array.from({length:32},(_,i)=>clearance(arcs,phases,i+1))
+  const guard=sweep[records-1]
+  const zeroSupport=[]
+  let sameMean=0,randomMean=0,steppedMean=0
+  for(let k=0;k<adc.size;k++) {
+    const lo=arcs[k],hi=arcs[k+1]
+    if(hi===lo) {zeroSupport.push(k);continue}
+    const p=missProbability(lo,hi,phases)
+    sameMean+=p
+    randomMean+=p**records
+    steppedMean+=missProbability(lo,hi,phases*records)
+  }
+  function capture(kind,meanMissedReachable) {
+    const counts=new Array(adc.size).fill(0),triggers=[]
+    let missedReachable=adc.size-zeroSupport.length
+    for(let j=0;j<records;j++) {
+      const startDeg=kind==='random'?random.uniform()*360/phases:
+        kind==='stepped'?(phaseDeg+j*guard.stepDeg)%360:phaseDeg
+      const before=missedReachable
+      if(kind==='repeat' && j>0) {
+        // The DAC resets before each sample. Replaying this exact record
+        // only changes the multiplicity of its existing hits.
+        triggers.push({startDeg,newReachable:0,missedReachable})
+        continue
+      }
+      // Keep the stepped offsets as integers on the fine lattice, including
+      // when one trigger lands exactly on a comparator transition.
+      const stride=kind==='stepped'?records:1,n=phases*stride
+      const origin=(kind==='stepped'?phaseDeg:startDeg)*n
+      const start=origin%360,shift=(Math.floor(origin/360)+j)%stride
+      for(let i=0;i<phases;i++) {
+        const input=center+amplitude*unitSine(i*stride+shift,n,start)
+        const k=convert(adc,input)
+        if(!counts[k] && arcs[k+1]>arcs[k]) missedReachable--
+        counts[k]+=repeats
+      }
+      triggers.push({startDeg,newReachable:before-missedReachable,missedReachable})
+    }
+    if(kind==='repeat') for(let k=0;k<counts.length;k++) counts[k]*=records
+    const empty=counts.filter(x=>x===0).length
+    return {kind,meanMissedReachable,empty,missedReachable,triggers,counts}
+  }
+  const cases=[capture('repeat',sameMean),capture('random',randomMean),capture('stepped',steppedMean)]
+  return {...plan,records,seed:test.seed,stimulus,phases,repeats,zeroSupport,
+    firstGuarded:sweep.find(r=>r.toleranceDeg>0)?.records??null,sweep,guard,cases}
 }

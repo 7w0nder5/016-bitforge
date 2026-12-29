@@ -10,6 +10,10 @@
 
 **[多放一个周期，593 个空码去哪里了？](https://7w0nder5.github.io/016-bitforge/#ideal/phases)** 理想 10 位 ADC 采 32,768 点，输入正弦恰好走过 1,376 周期。每个相位重复 32 次，593 个码一次也没出现。只把周期数改成 1,377，空码降到 0。换成[失配阵列](https://7w0nder5.github.io/016-bitforge/#gradient/phases)仍有 6 个。运行 `node cli.mjs phases examples/ideal.json`，按[相位覆盖推导](docs/density.md)检查起相和码宽的作用。
 
+**[频率锁定，能否只改触发时刻？](https://7w0nder5.github.io/016-bitforge/#ideal/phases)** 每次仍采 32,768 点、1,376 周期，四次共采 131,072 点。从 0° 原地重复仍漏掉 593 个可达码。改为每次前移 0.087890625°，四条记录合并后覆盖全部 1,024 个码。按 1 MHz 采样率折算，触发间隔在整条记录的基础上增加约 5.814 ns。任意共同起相下，每次触发附加误差的绝对值严格小于 0.7321 ns 即足够。
+
+运行 `node cli.mjs triggers examples/ideal.json 32768 1376 0 4`，对照原地重复、独立随机和等间隔触发。换成 `examples/gradient.json`，四次仍漏掉码 575。把末项改成 5，剩下的 6 个空码均为零宽度。[误差界与适用条件](docs/density.md) · [逐样本核对及越界反例](tests/phases.test.mjs)。这些是无噪声模型的采集规划结果，尚未用仪器测量触发误差。
+
 **[iCEBreaker 数字校正器](fpga/README.md)** · 穷举 1,024 个输入码，RTL 和综合后网表的串口输出均与软件逐码一致。优化权重加法后，12 MHz 目标下布线估计由 9.21 升至 17.99 MHz。已生成位流，尚未上板。
 
 **[哪些码决定了预测误差](docs/carry.md)** · 公开 Pico 数据的 4,092 个留出点中，B9 仅 4 点，却贡献 54.69% 的平方误差降幅。把它们排除后，其他进位组仍把 RMS 从 0.24629 降到 0.03893 LSB。运行 `node cli.mjs pico-ablation` 或查看[测量依据](docs/measurement-evidence.md)。

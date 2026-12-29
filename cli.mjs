@@ -3,7 +3,7 @@ import { check, convert } from './src/sar.mjs'
 import { stats, tune, bound } from './src/silicon.mjs'
 import { inspect, readCsv, csv } from './src/project.mjs'
 import { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum } from './src/lab.mjs'
-import { phaseDefaults, phaseStudy } from './src/phases.mjs'
+import { phaseDefaults, phaseStudy, triggerStudy } from './src/phases.mjs'
 import { study } from './src/study.mjs'
 import { encodeRom } from './src/rom.mjs'
 import { carryAttribution, carryBudget } from './src/carry-budget.mjs'
@@ -24,6 +24,7 @@ const usage = `BitForge 1.0 · node cli.mjs COMMAND PROJECT.json [ARG]
   counts-csv    simulated histogram
   density [CSV] simulated or imported code,count
   phases [N C DEG] coherent sine, N samples and C cycles starting at DEG degrees
+  triggers [N C DEG R] compare R fixed-tone captures (1–32) with three trigger schedules
   calibrate     compare reconstruction errors on a separate record
   pairs-csv     reference pairs for bit fitting
   fit CSV       split code,inputLsb into fit and holdout halves
@@ -69,6 +70,14 @@ function run(args) {
     const project=JSON.parse(read(file)),{adc}=inspect(project)
     const plan=args.length===2?phaseDefaults:{samples:+arg,cycles:+args[3],phaseDeg:+args[4]}
     return {project,result:phaseStudy(adc,project.test,plan)}
+  }
+  if (cmd==='triggers') {
+    check(file && (args.length===2 || args.length===6 &&
+      args.slice(2).every((v,i)=>i===2?/^\d+(?:\.\d+)?$/.test(v):/^\d+$/.test(v))),usage)
+    const project=JSON.parse(read(file)),{adc}=inspect(project)
+    const plan=args.length===2?phaseDefaults:{samples:+arg,cycles:+args[3],phaseDeg:+args[4]}
+    const records=args.length===2?4:+args[5]
+    return {project,result:triggerStudy(adc,project.test,plan,records)}
   }
   check(file && (cmd==='merge-csv'?args.length===4:args.length<=3),usage)
   if (cmd==='plan-csv') check(arg,usage)
