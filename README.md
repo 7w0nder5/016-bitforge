@@ -14,6 +14,10 @@
 
 运行 `node cli.mjs triggers examples/ideal.json 32768 1376 0 4`，对照原地重复、独立随机和等间隔触发。换成 `examples/gradient.json`，四次仍漏掉码 575。把末项改成 5，剩下的 6 个空码均为零宽度。[误差界与适用条件](docs/density.md) · [逐样本核对及越界反例](tests/phases.test.mjs)。这些是无噪声模型的采集规划结果，尚未用仪器测量触发误差。
 
+**频偏上下限都通过，为什么中间会漏 122 个码？** 在[相干采样](https://7w0nder5.github.io/016-bitforge/#ideal/phases)查看“频偏会抵消触发步长吗？”。按上面的四条记录连续采集，输入频率相对采样率偏差为 −0.2 或 +0.2 ppm 时，0° 起相、无附加误差的仿真均覆盖全部码。偏差约 −0.177428 ppm 时，累计漂移恰好抵消计划的延时，四条记录重复同一组采样点，漏掉 **122** 个可达码。
+
+运行 `node cli.mjs clocks examples/ideal.json 32768 1376 0 4 0.2 0.1`。若每条记录前重建共同相位基准，在恒定频偏绝对值不超过 0.2 ppm、每次起相误差绝对值不超过 0.1 ns 时，四条即可保证覆盖。把末两项改成 `1 0.25`，首次有保证的方案变成五条。[推导与边界](docs/density.md) · [逐点时间轴复算](tests/phases.test.mjs)
+
 **[iCEBreaker 数字校正器](fpga/README.md)** · 穷举 1,024 个输入码，RTL 和综合后网表的串口输出均与软件逐码一致。优化权重加法后，12 MHz 目标下布线估计由 9.21 升至 17.99 MHz。已生成位流，尚未上板。
 
 **[哪些码决定了预测误差](docs/carry.md)** · 公开 Pico 数据的 4,092 个留出点中，B9 仅 4 点，却贡献 54.69% 的平方误差降幅。把它们排除后，其他进位组仍把 RMS 从 0.24629 降到 0.03893 LSB。运行 `node cli.mjs pico-ablation` 或查看[测量依据](docs/measurement-evidence.md)。

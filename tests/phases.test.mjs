@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { convert, transfer, compile, ideal } from '../src/sar.mjs'
 import { inspect, preset } from '../src/project.mjs'
-import { phaseStudy, phaseDefaults, triggerStudy } from '../src/phases.mjs'
+import { phaseStudy, phaseDefaults, triggerStudy, clockStudy } from '../src/phases.mjs'
 
 function study(id,change={}) {
   const project=preset(id)
@@ -261,6 +261,102 @@ test('exactly touching arcs report neither a positive margin nor a false missing
     assert.equal(guard.toleranceDeg,0)
     assert.equal(guard.missPhaseDeg,null)
   }
+})
+
+// Independent wall-clock replay. Construct actual sample times in seconds,
+// including every repeated orbit, and evaluate the detuned sine directly.
+function clockMisses(project,r,continuous,ppm,startDeg=0,errorsNs=[]) {
+  const {adc}=inspect(project)
+  const center=adc.size*project.test.centerPct/100
+  const amplitude=adc.size*project.test.spanPct/200
+  const {samples,cycles,records,sampleRate}=r
+  const frequency=cycles/(samples/sampleRate)
+  const interval=r.guard.stepDeg/360/frequency+(continuous?samples/sampleRate:0)
+  const seen=new Uint8Array(adc.size)
+  for(let j=0;j<records;j++) {
+    const start=j*interval+(errorsNs[j]??0)*1e-9
+    for(let i=0;i<samples;i++) {
+      const time=start+i/sampleRate
+      const angle=2*Math.PI*(startDeg/360+time*frequency*(1+ppm/1e6))
+      seen[convert(adc,center+amplitude*Math.sin(angle))]=1
+    }
+  }
+  return Array.from(seen.keys()).filter(k=>!seen[k])
+}
+
+test('both edge frequencies pass while a detuning inside the interval collapses four starts',t=>{
+  const project=preset('ideal'),{adc}=inspect(project)
+  const q=clockStudy(adc,project.test,phaseDefaults,4,1e6)
+  assert.equal(q.cancels,true)
+  assert.ok(Math.abs(q.trialPpm+.17742774831590)<1e-12)
+  assert.equal(q.continuous.trial.startStepDeg,0)
+  assert.equal(q.continuous.guaranteed,false)
+  assert.equal(q.continuous.firstGuarded,null)
+  assert.equal(q.rephased.guaranteed,true)
+  assert.equal(q.rephased.firstGuarded,4)
+  assert.equal(q.continuous.trial.missed.length,122)
+  for(const continuous of [true,false]) {
+    const mode=continuous?q.continuous:q.rephased
+    assert.deepEqual(clockMisses(project,q,continuous,q.trialPpm),mode.trial.missed)
+    assert.equal(mode.lowMissed,0)
+    assert.equal(mode.highMissed,0)
+    for(const ppm of [-q.ppm,q.ppm]) assert.deepEqual(clockMisses(project,q,continuous,ppm),[])
+  }
+  t.diagnostic('786432 chronological conversions at two endpoints and one interior offset')
+})
+
+test('clock and start error bounds hold across sign patterns, common starts and ratio signs',t=>{
+  const project=preset('ideal'),{adc}=inspect(project)
+  let trials=0
+  for(const continuous of [true,false]) {
+    const ppm=continuous?.01:.2,triggerNs=.1
+    const q=clockStudy(adc,project.test,phaseDefaults,4,1e6,{ppm,triggerNs})
+    assert.ok((continuous?q.continuous:q.rephased).guaranteed)
+    for(const mask of Array.from({length:16},(_,i)=>i)) {
+      const errors=Array.from({length:4},(_,i)=>mask>>i&1?triggerNs:-triggerNs)
+      for(const drift of [-ppm,ppm]) for(const start of [0,.041,311.213]) {
+        assert.deepEqual(clockMisses(project,q,continuous,drift,start,errors),[])
+        trials+=q.records*q.samples
+      }
+    }
+  }
+  t.diagnostic(trials+' conversions against the two phase guarantees')
+})
+
+test('a safe trial alone cannot certify the whole range and zero offset preserves the grid',()=>{
+  const p=preset('ideal'),{adc}=inspect(p)
+  const q=clockStudy(adc,p.test,phaseDefaults,4,1e6,{ppm:1,triggerNs:.25})
+  assert.equal(q.rephased.trial.missed.length,0)
+  assert.equal(q.rephased.guaranteed,false)
+  assert.equal(q.rephased.firstGuarded,5)
+  assert.ok(clockStudy(adc,p.test,phaseDefaults,5,1e6,{ppm:1,triggerNs:.25}).rephased.guaranteed)
+  const other=preset('gradient'),a=inspect(other).adc
+  const nominal=clockStudy(a,other.test,phaseDefaults,4,1e6,{ppm:0,triggerNs:0})
+  assert.deepEqual(nominal.continuous.trial.missed,[575])
+  assert.deepEqual(nominal.continuous,nominal.rephased)
+  assert.equal(nominal.continuous.firstGuarded,5)
+  const single=clockStudy(adc,p.test,phaseDefaults,1,1e6)
+  // With one record the observations agree. Recommendations still
+  // evaluate all 32 record counts under each timing model.
+  assert.deepEqual(single.continuous.trial.missed,single.rephased.trial.missed)
+  assert.equal(single.continuous.marginDeg,single.rephased.marginDeg)
+  assert.equal(single.continuous.firstGuarded,null)
+  assert.equal(single.rephased.firstGuarded,4)
+  assert.equal(single.cancels,false)
+})
+
+test('clock CLI and input validation include Nyquist, missing fields and unsupported units',()=>{
+  const p=preset('ideal'),{adc}=inspect(p)
+  for(const errors of [{ppm:-1,triggerNs:1},{ppm:1,triggerNs:NaN},{ppm:1},{ppm:1,triggerNs:1,drift:1}])
+    assert.throws(()=>clockStudy(adc,p.test,phaseDefaults,4,1e6,errors))
+  assert.throws(()=>clockStudy(adc,p.test,{samples:10,cycles:4,phaseDeg:0},4,1e6,
+    {ppm:250000,triggerNs:0}),/Nyquist/)
+  const cmd=['cli.mjs','clocks','examples/ideal.json','32768','1376','0','4']
+  const opts={encoding:'utf8',cwd:new URL('../',import.meta.url)}
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath,[...cmd,'0.2','0.1'],opts)).result,
+    clockStudy(adc,p.test,phaseDefaults,4,p.fft.sampleRate))
+  for(const bad of [[],['1'],['1ppm','0.1'],['1','-1'],['1','0x1']])
+    assert.equal(spawnSync(process.execPath,[...cmd,...bad],opts).status,1)
 })
 
 test('CLI exports the same trigger plan, including nonzero origins and validation',()=>{

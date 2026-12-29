@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-islT/CHiYQViAUhuLL+4m5tRQyl0VcHqW50T+GfY664='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-udSUiw8mRNbcY6Kjr1k3FAES/slEy6B7qI6ybizVcF0='; base-uri 'none'; form-action 'none'">
 <title>BitForge · 016 | SAR ADC Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23102d46%22/%3E%3Cpath%20d%3D%22M5%2024H11V18H17V12H23V6H27%22%20fill%3D%22none%22%20stroke%3D%22%2365ddca%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
@@ -1216,6 +1216,7 @@ const { bound, schema }=module2
 const { analyzeHistogram }=module5
 
 const phaseDefaults=Object.freeze({samples:32768,cycles:1376,phaseDeg:0})
+const clockDefaults=Object.freeze({ppm:.2,triggerNs:.1})
 
 function gcd(a,b) {
   while (b) [a,b]=[b,a%b]
@@ -1387,7 +1388,71 @@ function triggerStudy(adc,test,plan=phaseDefaults,records=4) {
     firstGuarded:sweep.find(r=>r.toleranceDeg>0)?.records??null,sweep,guard,cases}
 }
 
-return {phaseDefaults,phaseStudy,triggerStudy}
+// A constant fractional tone/sample ratio error advances every point
+// proportionally to elapsed time. P consecutive samples already visit the
+// whole nominal lattice. Center their joint drift around an arbitrary
+// common phase, leaving only half its range as pointwise uncertainty.
+function clockStudy(adc,test,plan,records,sampleRate,errors=clockDefaults) {
+  schema(errors,['ppm','triggerNs'],'Clock error')
+  const {ppm,triggerNs}=errors
+  bound(ppm,0,1e6,'Ratio tolerance (ppm)')
+  bound(triggerNs,0,1e5,'Start error (ns)')
+  bound(sampleRate,1,1e10,'Sample rate (Hz)')
+  bound(records,1,32,'Trigger count',true)
+  const {stimulus,arcs}=geometry(adc,test,plan)
+  const {samples,cycles,phaseDeg}=plan,phases=samples/gcd(samples,cycles)
+  const nominalHz=sampleRate*cycles/samples,ratio=ppm*1e-6
+  check(ratio<1 && (1+ratio)*cycles<samples/2,'Clock range must stay between DC and Nyquist')
+  const startErrorDeg=triggerNs*1e-9*360*nominalHz*(1+ratio)
+  const sweep=Array.from({length:32},(_,i)=>clearance(arcs,phases,i+1))
+  const guard=sweep[records-1]
+  // When the detuning exactly cancels the scheduled delay, all continuous
+  // records start at the same phase. Probe this *interior* error if allowed.
+  const cancellation=guard.stepDeg/(360*cycles+guard.stepDeg)
+  const cancels=records>1 && cancellation<=ratio
+  const offset=cancels?-cancellation:-ratio
+  function replay(startStepDeg,detuning) {
+    const seen=new Uint8Array(adc.size)
+    let remaining=0,conversions=0
+    for(let k=0;k<adc.size;k++) if(arcs[k+1]>arcs[k]) remaining++
+    // Replaying an identical record cannot reveal another reachable code.
+    const runs=startStepDeg===0?1:records
+    for(let j=0;j<runs && remaining;j++) {
+      for(let i=0;i<samples && remaining;i++) {
+        const step=i*cycles
+        const phase=(phaseDeg+j*startStepDeg+360*((step%samples)/samples+step/samples*detuning))%360
+        const x=stimulus.center+stimulus.amplitude*unitSine(0,1,phase<0?phase+360:phase)
+        const code=convert(adc,x)
+        conversions++
+        if(!seen[code] && arcs[code+1]>arcs[code]) remaining--
+        seen[code]=1
+      }
+    }
+    const missed=[]
+    for(let k=0;k<adc.size;k++) if(!seen[k] && arcs[k+1]>arcs[k]) missed.push(k)
+    return {startStepDeg,conversions,missed}
+  }
+  function schedule(continuous) {
+    const interval=continuous?360*cycles:0
+    function drift(g) {
+      const span=(phases-1)*360*cycles/samples+(g.records-1)*(interval+g.stepDeg)
+      return ratio*span/2
+    }
+    const driftDeg=drift(guard),marginDeg=guard.toleranceDeg-(startErrorDeg+driftDeg)
+    const first=sweep.find(g=>g.toleranceDeg>startErrorDeg+drift(g))
+    const step=e=>guard.stepDeg+e*(interval+guard.stepDeg)
+    const trial=replay(continuous && cancels?0:step(offset),offset)
+    const edges=[-ratio,ratio].map(e=>
+      e===offset?trial.missed.length:replay(step(e),e).missed.length)
+    check(marginDeg<=0 || !(trial.missed.length || edges.some(x=>x)),'Clock replay contradicts the phase bound')
+    return {driftDeg,marginDeg,guaranteed:marginDeg>0,firstGuarded:first?.records??null,
+      lowMissed:edges[0],highMissed:edges[1],trial}
+  }
+  return {...plan,records,sampleRate,nominalHz,phases,ppm,triggerNs,startErrorDeg,guard,
+    trialPpm:cancels?offset*1e6:-ppm,cancels,continuous:schedule(true),rephased:schedule(false)}
+}
+
+return {phaseDefaults,clockDefaults,phaseStudy,triggerStudy,clockStudy}
 })()
 
 const module8=(()=>{
@@ -3094,7 +3159,7 @@ const { check, convert }=module1
 const { tune, bound }=module2
 const { preset, presets, inspect, csv, readCsv }=module4
 const { histogram, calibration, crossValidate, spectrum, exportStatic, exportHistogram, exportSpectrum }=module6
-const { phaseDefaults, phaseStudy, triggerStudy }=module7
+const { phaseDefaults, phaseStudy, triggerStudy, clockDefaults, clockStudy }=module7
 const { study }=module8
 const { chip, graph, colors, palette }=module9
 const { encodeRom }=module10
@@ -3276,8 +3341,31 @@ function densityView() {
     btn('tab-phases',l('相位重复时 →','Repeated phases →'),'link')+btn('tab-fit',l('比较校准 →','Calibration →'),'link'))
 }
 let phasePlan=phaseDefaults,triggerCount=4
+let clockErrors=clockDefaults
 const getPhases=()=>cache.phases??=phaseStudy(d.adc,p.test,phasePlan)
 const getTriggers=()=>cache.triggers??=triggerStudy(d.adc,p.test,phasePlan,triggerCount)
+const getClocks=()=>cache.clocks??=clockStudy(d.adc,p.test,phasePlan,triggerCount,p.fft.sampleRate,clockErrors)
+function clockPanel() {
+  const r=getClocks()
+  const modes=[r.continuous,r.rephased]
+  const rows=modes.map((v,i)=>[i?l('逐条重同步','Rephase each record'):l('连续运行','Free-running'),
+    v.lowMissed,v.trial.missed.length,v.highMissed,num(v.driftDeg,7),
+    v.guaranteed?l('有保证','Guaranteed'):l('余量不足','No guarantee'),v.firstGuarded??'—'])
+  const selected=r.rephased.firstGuarded
+  return panel(l('频偏会抵消触发步长吗？','Can clock offset cancel the trigger step?'),
+    '<div class="controls">'+field('clockPpm',l('频率比偏差上限 / ppm','Ratio error bound / ppm'),r.ppm)+
+      field('clockNs',l('单次起相误差上限 / ns','Start error bound / ns'),r.triggerNs)+'</div>'+
+    note((r.cancels?l('连续运行时，以下频偏恰好抵消相邻记录间的触发步长。','This offset exactly cancels the phase step between free-running records. '):
+      l('复算采用频偏下限。','Replay uses the lower frequency bound. '))+num(r.trialPpm,10)+' ppm',r.continuous.trial.missed.length>0)+
+    table([l('触发方式','Timing'),l('下限漏码','Low misses'),l('复算漏码','Trial misses'),l('上限漏码','High misses'),
+      l('漂移界 / °','Drift bound / °'),l('全范围覆盖','Full range'),l('首个达标 R','First safe R')],rows)+
+    hint(l('三组漏码数都只计正宽度码，按当前起相复算，附加起相误差为零。覆盖保证允许任意共同起相、范围内任一恒定频偏及各次独立有界起相误差。余量不足时须另行核对。',
+      'Miss counts use the current start and zero extra timing error. They exclude zero-width bins. Coverage bounds allow any shared start, a constant ratio error anywhere in range, and bounded per-record errors. A failed bound is inconclusive.'))+
+    hint(l('连续运行按记录长度加计划延时触发。逐条重同步要求每条记录恢复到同一相位基准，再施加计划延时。首个达标次数只搜索 1–32 次。',
+      'Free-running starts are spaced by a record plus the programmed delay. Rephasing restores a shared reference before applying the delay. The search covers 1–32 records.')),
+    (selected && selected!==triggerCount?btn('useClockCount',l('重同步 ','Rephase ')+selected+l(' 次',' records')):'')+
+    btn('clockJson',l('频偏与覆盖 JSON ↓','Clock limits JSON ↓')))
+}
 function triggerPanel() {
   const {cases,guard,firstGuarded,records,samples,cycles,zeroSupport,seed}=getTriggers()
   const tone=p.fft.sampleRate*cycles/samples
@@ -3325,6 +3413,7 @@ function phaseView() {
       l('周期数和点数已互素。不同相位也会落到同一码内，仍可能遗漏窄码。','N and C are coprime. Distinct phases can still hit the same code and miss narrow bins.')),
     btn('phaseReset',l('恢复采样','Reset capture'))+btn('phaseJson','JSON ↓'))+
     triggerPanel()+
+    clockPanel()+
     panel(l('随机起相时，哪些码容易漏掉？','Which bins depend on the trigger phase?'),
       cells([[l('激励下零概率码','Zero source probability'),first.zeroSupport],
         [l('平均漏掉的可达码','Mean reachable bins missed'),cases.map(r=>num(r.meanMissedReachable)).join(' / ')]])+
@@ -3812,6 +3901,7 @@ function reset(next,name='',which=tab) {
   rcSettings={...rcDefaults}
   phasePlan=phaseDefaults
   triggerCount=4
+  clockErrors=clockDefaults
   imports={}; cache={}; focusCell=null; zoom=false; bit=0; probeIndex=null
   input=+(d.adc.size*.49834).toFixed(2)
   cursor=d.adc.size/2-1; bin=Math.round(p.fft.cycles)
@@ -3836,13 +3926,20 @@ function edit(key,value) {
   else if (key==='tick') tickIndex=value
   else if (key==='rcTime') rcTime=Number(value)
   else if (key==='rcBottom') rcBottom=Number(value)
+  else if (key==='clockPpm'||key==='clockNs') {
+    const errors={...clockErrors,[key==='clockPpm'?'ppm':'triggerNs']:value}
+    cache.clocks=clockStudy(d.adc,p.test,phasePlan,triggerCount,p.fft.sampleRate,errors)
+    clockErrors=errors
+  }
   else if (key==='triggerCount') {
     triggerCount=bound(value,1,32,'Trigger count',true)
     cache.triggers=null
+    cache.clocks=null
   }
   else if (['phaseN','phaseC','phaseStart'].includes(key)) {
     const name={phaseN:'samples',phaseC:'cycles',phaseStart:'phaseDeg'}[key]
     const plan={...phasePlan,[name]:value}
+    cache.clocks=clockStudy(d.adc,p.test,plan,triggerCount,p.fft.sampleRate,clockErrors)
     cache.phases=phaseStudy(d.adc,p.test,plan)
     cache.triggers=null
     phasePlan=plan
@@ -3958,8 +4055,13 @@ function act(key) {
     case 'countsCsv': return download('counts.csv',exportHistogram(getHist()))
     case 'phaseJson': return save('phases',{project:p,result:getPhases()})
     case 'triggerJson': return save('triggers',{project:p,result:getTriggers()})
+    case 'clockJson': return save('clocks',{project:p,result:getClocks()})
+    case 'useClockCount': return edit('triggerCount',getClocks().rephased.firstGuarded)
     case 'useTriggerCount': return edit('triggerCount',getTriggers().firstGuarded)
-    case 'phaseReset': phasePlan=phaseDefaults; triggerCount=4; cache.phases=null; cache.triggers=null; break
+    case 'phaseReset':
+      phasePlan=phaseDefaults; triggerCount=4; clockErrors=clockDefaults
+      cache.phases=null; cache.triggers=null; cache.clocks=null
+      break
     case 'codesCsv': return download('codes.csv',csv(['code'],[getSpectrum().codes]))
     case 'binsCsv': return download('spectrum.csv',exportSpectrum(getSpectrum()))
     case 'pairsCsv': {

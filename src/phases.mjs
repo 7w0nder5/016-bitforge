@@ -3,6 +3,7 @@ import { bound, schema } from './silicon.mjs'
 import { analyzeHistogram } from './density.mjs'
 
 export const phaseDefaults=Object.freeze({samples:32768,cycles:1376,phaseDeg:0})
+export const clockDefaults=Object.freeze({ppm:.2,triggerNs:.1})
 
 function gcd(a,b) {
   while (b) [a,b]=[b,a%b]
@@ -172,4 +173,68 @@ export function triggerStudy(adc,test,plan=phaseDefaults,records=4) {
   const cases=[capture('repeat',sameMean),capture('random',randomMean),capture('stepped',steppedMean)]
   return {...plan,records,seed:test.seed,stimulus,phases,repeats,zeroSupport,
     firstGuarded:sweep.find(r=>r.toleranceDeg>0)?.records??null,sweep,guard,cases}
+}
+
+// A constant fractional tone/sample ratio error advances every point
+// proportionally to elapsed time. P consecutive samples already visit the
+// whole nominal lattice. Center their joint drift around an arbitrary
+// common phase, leaving only half its range as pointwise uncertainty.
+export function clockStudy(adc,test,plan,records,sampleRate,errors=clockDefaults) {
+  schema(errors,['ppm','triggerNs'],'Clock error')
+  const {ppm,triggerNs}=errors
+  bound(ppm,0,1e6,'Ratio tolerance (ppm)')
+  bound(triggerNs,0,1e5,'Start error (ns)')
+  bound(sampleRate,1,1e10,'Sample rate (Hz)')
+  bound(records,1,32,'Trigger count',true)
+  const {stimulus,arcs}=geometry(adc,test,plan)
+  const {samples,cycles,phaseDeg}=plan,phases=samples/gcd(samples,cycles)
+  const nominalHz=sampleRate*cycles/samples,ratio=ppm*1e-6
+  check(ratio<1 && (1+ratio)*cycles<samples/2,'Clock range must stay between DC and Nyquist')
+  const startErrorDeg=triggerNs*1e-9*360*nominalHz*(1+ratio)
+  const sweep=Array.from({length:32},(_,i)=>clearance(arcs,phases,i+1))
+  const guard=sweep[records-1]
+  // When the detuning exactly cancels the scheduled delay, all continuous
+  // records start at the same phase. Probe this *interior* error if allowed.
+  const cancellation=guard.stepDeg/(360*cycles+guard.stepDeg)
+  const cancels=records>1 && cancellation<=ratio
+  const offset=cancels?-cancellation:-ratio
+  function replay(startStepDeg,detuning) {
+    const seen=new Uint8Array(adc.size)
+    let remaining=0,conversions=0
+    for(let k=0;k<adc.size;k++) if(arcs[k+1]>arcs[k]) remaining++
+    // Replaying an identical record cannot reveal another reachable code.
+    const runs=startStepDeg===0?1:records
+    for(let j=0;j<runs && remaining;j++) {
+      for(let i=0;i<samples && remaining;i++) {
+        const step=i*cycles
+        const phase=(phaseDeg+j*startStepDeg+360*((step%samples)/samples+step/samples*detuning))%360
+        const x=stimulus.center+stimulus.amplitude*unitSine(0,1,phase<0?phase+360:phase)
+        const code=convert(adc,x)
+        conversions++
+        if(!seen[code] && arcs[code+1]>arcs[code]) remaining--
+        seen[code]=1
+      }
+    }
+    const missed=[]
+    for(let k=0;k<adc.size;k++) if(!seen[k] && arcs[k+1]>arcs[k]) missed.push(k)
+    return {startStepDeg,conversions,missed}
+  }
+  function schedule(continuous) {
+    const interval=continuous?360*cycles:0
+    function drift(g) {
+      const span=(phases-1)*360*cycles/samples+(g.records-1)*(interval+g.stepDeg)
+      return ratio*span/2
+    }
+    const driftDeg=drift(guard),marginDeg=guard.toleranceDeg-(startErrorDeg+driftDeg)
+    const first=sweep.find(g=>g.toleranceDeg>startErrorDeg+drift(g))
+    const step=e=>guard.stepDeg+e*(interval+guard.stepDeg)
+    const trial=replay(continuous && cancels?0:step(offset),offset)
+    const edges=[-ratio,ratio].map(e=>
+      e===offset?trial.missed.length:replay(step(e),e).missed.length)
+    check(marginDeg<=0 || !(trial.missed.length || edges.some(x=>x)),'Clock replay contradicts the phase bound')
+    return {driftDeg,marginDeg,guaranteed:marginDeg>0,firstGuarded:first?.records??null,
+      lowMissed:edges[0],highMissed:edges[1],trial}
+  }
+  return {...plan,records,sampleRate,nominalHz,phases,ppm,triggerNs,startErrorDeg,guard,
+    trialPpm:cancels?offset*1e6:-ppm,cancels,continuous:schedule(true),rephased:schedule(false)}
 }

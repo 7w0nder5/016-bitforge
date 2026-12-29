@@ -159,6 +159,18 @@ with sync_playwright() as pw:
     captures=json.loads(download('triggerJson').read_text())['result']
     assert captures['firstGuarded']==4 and captures['guard']['toleranceDeg']>.011
     assert [row['empty'] for row in captures['cases']]==[593,0,0]
+    clocks=json.loads(download('clockJson').read_text())['result']
+    free=clocks['continuous']
+    assert [free['lowMissed'],len(free['trial']['missed']),free['highMissed']]==[0,122,0]
+    assert clocks['rephased']['guaranteed'] and not free['guaranteed']
+    for key,value in [('clockPpm','1'),('clockNs','0.25')]:
+        field(key).fill(value)
+        field(key).press('Enter')
+    assert json.loads(download('clockJson').read_text())['result']['rephased']['firstGuarded']==5
+    click('useClockCount')
+    assert field('triggerCount').input_value()=='5'
+    click('phaseReset')
+    assert json.loads(download('clockJson').read_text())['result']==clocks
     field('triggerCount').fill('3')
     field('triggerCount').press('Enter')
     assert json.loads(download('triggerJson').read_text())['result']['cases'][2]['empty']==19
@@ -309,7 +321,7 @@ with sync_playwright() as pw:
         'responsiveViewChecks':checks,'layoutViewChecks':layout_checks,'studyChapterChecks':study_checks,
         'consoleErrors':failures,'tabs':len(tabs),'rcExports':True,
         'csvRoundTrips':8,'benchRetest':True,'biasReplay':True,'phaseGridReplay':True,
-        'triggerReplay':True,'projectRoundTrip':True,'invalidProjectRejected':True}
+        'triggerReplay':True,'clockReplay':True,'projectRoundTrip':True,'invalidProjectRejected':True}
     (out/'browser.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
     print(report)
     browser.close()

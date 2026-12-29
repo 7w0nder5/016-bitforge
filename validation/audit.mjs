@@ -157,6 +157,7 @@ const tasks={
     assert.equal(r.tabs,14)
     assert.equal(r.phaseGridReplay,true)
     assert.equal(r.triggerReplay,true)
+    assert.equal(r.clockReplay,true)
     assert.equal(r.responsiveViewChecks,r.tabs*r.widths.length)
     assert.equal(r.layoutViewChecks,r.widths.length)
     assert.equal(r.studyChapterChecks,4*r.widths.length)
